@@ -1,4 +1,4 @@
-import CompanyCard from '@app/components/CompanyCard';
+import CompanyCard, { logoFilters } from '@app/components/CompanyCard';
 import Slider from '@app/components/Slider';
 import { FilmIcon } from '@heroicons/react/24/outline';
 import { defineMessages, useIntl } from 'react-intl';
@@ -11,16 +11,19 @@ interface Studio {
   name: string;
   image: string;
   url: string;
+  imageFilter?: string;
 }
 
 const studios: Studio[] = [
   {
     name: 'Disney',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/wdrCwmRnLFJhEoH8GSfymY85KHT.png',
     url: '/discover/movies/studio/2',
   },
   {
     name: '20th Century Studios',
+    imageFilter: logoFilters.gold,
     image: 'https://image.tmdb.org/t/p/w780/h0rjX5vjW5r8yEnUBStFarjcLT4.png',
     url: '/discover/movies/studio/127928',
   },
@@ -31,6 +34,7 @@ const studios: Studio[] = [
   },
   {
     name: 'Warner Bros. Pictures',
+    imageFilter: logoFilters.gold,
     image: 'https://image.tmdb.org/t/p/w780/ky0xOc5OrhzkZ1N6KyUxacfQsCk.png',
     url: '/discover/movies/studio/174',
   },
@@ -41,16 +45,19 @@ const studios: Studio[] = [
   },
   {
     name: 'Paramount',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/fycMZt242LVjagMByZOLUGbCvv3.png',
     url: '/discover/movies/studio/4',
   },
   {
     name: 'Pixar',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/1TjvGVDMYsj6JBxOAkUHpPEwLf7.png',
     url: '/discover/movies/studio/3',
   },
   {
     name: 'Dreamworks',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/kP7t6RwGz2AvvTkvnI1uteEwHet.png',
     url: '/discover/movies/studio/521',
   },
@@ -61,11 +68,13 @@ const studios: Studio[] = [
   },
   {
     name: 'DC',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/2Tc1P3Ac8M479naPp1kYT3izLS5.png',
     url: '/discover/movies/studio/9993',
   },
   {
     name: 'A24',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/1ZXsGaFPgrgS6ZZGS37AqD5uU12.png',
     url: '/discover/movies/studio/41077',
   },
@@ -94,6 +103,7 @@ const StudioSlider = () => {
             name={studio.name}
             image={studio.image}
             url={studio.url}
+            imageFilter={studio.imageFilter}
           />
         ))}
         emptyMessage=""

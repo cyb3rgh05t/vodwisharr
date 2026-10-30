@@ -1,4 +1,4 @@
-import CompanyCard from '@app/components/CompanyCard';
+import CompanyCard, { logoFilters } from '@app/components/CompanyCard';
 import Slider from '@app/components/Slider';
 import { TvIcon } from '@heroicons/react/24/outline';
 import { defineMessages, useIntl } from 'react-intl';
@@ -11,6 +11,7 @@ interface Network {
   name: string;
   image: string;
   url: string;
+  imageFilter?: string;
 }
 
 const networks: Network[] = [
@@ -21,6 +22,7 @@ const networks: Network[] = [
   },
   {
     name: 'Disney+',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/gJ8VX6JSu3ciXHuC2dDGAo2lvwM.png',
     url: '/discover/tv/network/2739',
   },
@@ -31,6 +33,7 @@ const networks: Network[] = [
   },
   {
     name: 'Apple TV+',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/4KAy34EHvRM25Ih8wb82AuGU7zJ.png',
     url: '/discover/tv/network/2552',
   },
@@ -41,6 +44,7 @@ const networks: Network[] = [
   },
   {
     name: 'HBO',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/tuomPhY2UtuPTqqFnKMVHvSb724.png',
     url: '/discover/tv/network/49',
   },
@@ -51,11 +55,13 @@ const networks: Network[] = [
   },
   {
     name: 'ABC',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/ndAvF4JLsliGreX87jAc9GdjmJY.png',
     url: '/discover/tv/network/2',
   },
   {
     name: 'FOX',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/1DSpHrWyOORkL9N2QHX7Adt31mQ.png',
     url: '/discover/tv/network/19',
   },
@@ -66,6 +72,7 @@ const networks: Network[] = [
   },
   {
     name: 'AMC',
+    imageFilter: logoFilters.gold,
     image: 'https://image.tmdb.org/t/p/w780/pmvRmATOCaDykE6JrVoeYxlFHw3.png',
     url: '/discover/tv/network/174',
   },
@@ -76,6 +83,7 @@ const networks: Network[] = [
   },
   {
     name: 'Starz',
+    imageFilter: logoFilters.gold,
     image: 'https://image.tmdb.org/t/p/w780/8GJjw3HHsAJYwIWKIPBPfqMxlEa.png',
     url: '/discover/tv/network/318',
   },
@@ -91,6 +99,7 @@ const networks: Network[] = [
   },
   {
     name: 'CBS',
+    imageFilter: logoFilters.blue,
     image: 'https://image.tmdb.org/t/p/w780/nm8d7P7MJNiBLdgIzUK0gkuEA4r.png',
     url: '/discover/tv/network/16',
   },
@@ -101,16 +110,19 @@ const networks: Network[] = [
   },
   {
     name: 'BBC One',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/mVn7xESaTNmjBUyUtGNvDQd3CT1.png',
     url: '/discover/tv/network/4',
   },
   {
     name: 'Cartoon Network',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/c5OC6oVCg6QP4eqzW6XIq17CQjI.png',
     url: '/discover/tv/network/56',
   },
   {
     name: 'Adult Swim',
+    imageFilter: logoFilters.silver,
     image: 'https://image.tmdb.org/t/p/w780/9AKyspxVzywuaMuZ1Bvilu8sXly.png',
     url: '/discover/tv/network/80',
   },
@@ -149,6 +161,7 @@ const NetworkSlider = () => {
             name={network.name}
             image={network.image}
             url={network.url}
+            imageFilter={network.imageFilter}
           />
         ))}
         emptyMessage=""
