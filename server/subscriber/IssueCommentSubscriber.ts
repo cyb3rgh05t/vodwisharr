@@ -67,6 +67,7 @@ export class IssueCommentSubscriber
       }
 
       const [firstComment] = sortBy(issue.comments, 'id');
+      const posterImage = image;
 
       // Use the DB-fetched comment for attachment to ensure the value is reliable
       if (issueComment.attachmentPath) {
@@ -90,6 +91,7 @@ export class IssueCommentSubscriber
           issue,
           media,
           image,
+          posterImage,
           notifyAdmin: true,
           notifySystem: true,
           notifyUser:

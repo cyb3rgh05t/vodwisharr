@@ -1,7 +1,9 @@
-import { IssueStatus, IssueTypeName } from '@server/constants/issue';
-import { MediaStatus } from '@server/constants/media';
+import { IssueStatus, IssueType } from '@server/constants/issue';
+import { MediaStatus, MediaType } from '@server/constants/media';
+import { ExtraName } from '@server/constants/notification';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
+import { buildPreviewUrl } from '@server/lib/notifications/telegramPreview';
 import type { NotificationAgentTelegram } from '@server/lib/settings';
 import { getSettings, NotificationAgentKey } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -13,6 +15,15 @@ import {
 } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
 import { BaseAgent } from './agent';
+import type { TelegramStrings } from './telegramStrings';
+import { formatString, getTelegramStrings } from './telegramStrings';
+
+interface TelegramLinkPreviewOptions {
+  is_disabled?: boolean;
+  url?: string;
+  prefer_small_media?: boolean;
+  show_above_text?: boolean;
+}
 
 interface TelegramMessagePayload {
   text: string;
@@ -20,6 +31,7 @@ interface TelegramMessagePayload {
   chat_id: string;
   message_thread_id: string;
   disable_notification: boolean;
+  link_preview_options?: TelegramLinkPreviewOptions;
 }
 
 interface TelegramPhotoPayload {
@@ -30,6 +42,9 @@ interface TelegramPhotoPayload {
   message_thread_id: string;
   disable_notification: boolean;
 }
+
+const TMDB_POSTER_PATTERN =
+  /^https:\/\/image\.tmdb\.org\/t\/p\/[A-Za-z0-9_]+\/[A-Za-z0-9_-]+\.(jpg|png)$/;
 
 class TelegramAgent
   extends BaseAgent<NotificationAgentTelegram>
@@ -58,58 +73,274 @@ class TelegramAgent
   }
 
   private escapeText(text: string | undefined): string {
-    return text ? text.replace(/[_*[\]()~>#+=|{}.!-]/gi, (x) => '\\' + x) : '';
+    return text
+      ? text.replace(/[_*[\]()~`>#+=|{}.!\\-]/g, (x) => '\\' + x)
+      : '';
   }
 
-  private getResolvedIssueMessage(payload: NotificationPayload): string {
+  private getIssueTypeName(s: TelegramStrings, issueType: IssueType): string {
+    switch (issueType) {
+      case IssueType.VIDEO:
+        return s.video;
+      case IssueType.AUDIO:
+        return s.audio;
+      case IssueType.SUBTITLES:
+        return s.subtitles;
+      default:
+        return s.other;
+    }
+  }
+
+  private getExtraLabel(s: TelegramStrings, name: string): string {
+    switch (name) {
+      case ExtraName.REQUESTED_SEASONS:
+        return s.requestedSeasons;
+      case ExtraName.PROBLEM_SEASON:
+        return s.problemSeason;
+      case ExtraName.PROBLEM_EPISODE:
+        return s.problemEpisode;
+      default:
+        return name;
+    }
+  }
+
+  private getTargetPath(payload: NotificationPayload): string | undefined {
+    if (payload.issue) {
+      return `/issues/${payload.issue.id}`;
+    }
+
+    if (payload.media) {
+      return `/${payload.media.mediaType}/${payload.media.tmdbId}`;
+    }
+
+    return undefined;
+  }
+
+  private getLinkText(s: TelegramStrings, payload: NotificationPayload) {
+    const { applicationTitle } = getSettings().main;
+
+    return formatString(payload.issue ? s.viewIssue : s.viewMedia, {
+      app: applicationTitle,
+    });
+  }
+
+  // Small TMDB poster used for the link preview card
+  private getSmallPoster(image?: string): string | undefined {
+    if (!image || !TMDB_POSTER_PATTERN.test(image)) {
+      return undefined;
+    }
+
+    return image.replace(/\/t\/p\/[A-Za-z0-9_]+\//, '/t/p/w342/');
+  }
+
+  private isCompactFormat(type: Notification, payload: NotificationPayload) {
+    return (
+      (type === Notification.MEDIA_AVAILABLE && !!payload.media) ||
+      (!!payload.issue &&
+        (type === Notification.ISSUE_CREATED ||
+          type === Notification.ISSUE_RESOLVED ||
+          type === Notification.ISSUE_REOPENED ||
+          type === Notification.ISSUE_COMMENT))
+    );
+  }
+
+  private getCompactNotificationPayload(
+    type: Notification,
+    payload: NotificationPayload,
+    s: TelegramStrings
+  ): Partial<TelegramMessagePayload | TelegramPhotoPayload> {
     const { applicationUrl } = getSettings().main;
-    const issue = payload.issue as NonNullable<NotificationPayload['issue']>;
+    const { issue } = payload;
+    const lines: string[] = [];
 
     /* eslint-disable no-useless-escape */
-    let message = `✅ \*${this.escapeText(payload.event)}\*`;
-    message += `\n🎬 \*${this.escapeText(payload.subject)}\*\n`;
+    let heading: string;
+    let icon = '✅';
 
-    if (payload.comment?.message) {
-      message += `\n💬 Lösung: ${this.escapeText(payload.comment.message)}`;
+    if (type === Notification.MEDIA_AVAILABLE) {
+      heading = `${payload.request?.is4k ? '4K ' : ''}${
+        payload.media?.mediaType === MediaType.TV
+          ? s.seriesAvailable
+          : s.movieAvailable
+      }`;
+    } else if (type === Notification.ISSUE_CREATED) {
+      heading = s.issueCreated;
+      icon = '🚨';
+    } else if (type === Notification.ISSUE_REOPENED) {
+      heading = s.issueReopened;
+      icon = '🔄';
+    } else if (type === Notification.ISSUE_COMMENT) {
+      heading = s.newComment;
+      icon = '💬';
+    } else {
+      heading = s.issueResolved;
+    }
+
+    const path = this.getTargetPath(payload);
+    const poster = this.getSmallPoster(payload.posterImage ?? payload.image);
+    const hasAttachment =
+      !!payload.posterImage &&
+      !!payload.image &&
+      payload.image !== payload.posterImage;
+    // Issue attachments (e.g. screenshots) are sent as the photo itself
+    const sendAttachment =
+      hasAttachment && type !== Notification.ISSUE_RESOLVED;
+    // Title and overview move into the preview card (small poster on the right)
+    const useCard = !!poster && !!applicationUrl && !!path && !sendAttachment;
+
+    // With a preview card, heading, title and overview are shown in the card
+    if (!useCard) {
+      lines.push(
+        `${icon} \*${this.escapeText(heading)}\*`,
+        `🎬 \*${this.escapeText(payload.subject)}\*`,
+        ''
+      );
+    }
+    if (type === Notification.MEDIA_AVAILABLE) {
+      if (payload.message && !useCard) {
+        lines.push(this.escapeText(payload.message), '');
+      }
+    } else if (type === Notification.ISSUE_CREATED && payload.message) {
+      lines.push(`❗ ${this.escapeText(payload.message)}`);
+    } else if (type === Notification.ISSUE_COMMENT) {
+      if (payload.message) {
+        lines.push(`❗ ${this.escapeText(payload.message)}`);
+      }
+
+      if (payload.comment?.message) {
+        lines.push(
+          `💬 ${this.escapeText(
+            formatString(s.commentBy, {
+              user: payload.comment.user.displayName,
+            })
+          )}: ${this.escapeText(payload.comment.message)}`
+        );
+      }
+    } else if (
+      (type === Notification.ISSUE_RESOLVED ||
+        type === Notification.ISSUE_REOPENED) &&
+      payload.comment?.message
+    ) {
+      lines.push(
+        `💬 ${this.escapeText(s.comment)}: ${this.escapeText(
+          payload.comment.message
+        )}`
+      );
+    }
+
+    if (issue) {
+      lines.push(
+        `🏷 ${this.escapeText(s.issueType)}: ${this.escapeText(
+          this.getIssueTypeName(s, issue.issueType)
+        )}`
+      );
     }
 
     for (const extra of payload.extra ?? []) {
-      message += `\n📺 ${this.escapeText(extra.name)}: ${this.escapeText(
-        extra.value
-      )}`;
+      lines.push(
+        `📺 ${this.escapeText(
+          this.getExtraLabel(s, extra.name)
+        )}: ${this.escapeText(extra.value)}`
+      );
     }
 
-    message += `\n👤 Gemeldet von: ${this.escapeText(
-      issue.createdBy.displayName
-    )}`;
+    if (issue) {
+      lines.push(
+        `👤 ${this.escapeText(s.reportedBy)}: ${this.escapeText(
+          issue.createdBy.displayName
+        )}`
+      );
 
-    if (issue.modifiedBy) {
-      message += `\n🛠 Gelöst von: ${this.escapeText(
-        issue.modifiedBy.displayName
-      )}`;
+      if (type === Notification.ISSUE_RESOLVED && issue.modifiedBy) {
+        lines.push(
+          `🛠 ${this.escapeText(s.resolvedBy)}: ${this.escapeText(
+            issue.modifiedBy.displayName
+          )}`
+        );
+      }
+
+      if (type === Notification.ISSUE_REOPENED && issue.modifiedBy) {
+        lines.push(
+          `🔄 ${this.escapeText(s.reopenedBy)}: ${this.escapeText(
+            issue.modifiedBy.displayName
+          )}`
+        );
+      }
+    } else if (payload.request) {
+      lines.push(
+        `👤 ${this.escapeText(s.requestedBy)}: ${this.escapeText(
+          payload.request.requestedBy.displayName
+        )}`
+      );
     }
 
-    if (applicationUrl) {
-      message += `\n\n🔗 \[Problem ansehen\]\(${applicationUrl}/issues/${issue.id}\)`;
+    if (applicationUrl && path) {
+      lines.push(
+        '',
+        `🔗 \[${this.escapeText(
+          this.getLinkText(s, payload)
+        )}\]\(${applicationUrl}${path}\)`
+      );
     }
     /* eslint-enable */
 
-    return message;
+    const text = lines.join('\n');
+
+    if (sendAttachment) {
+      return {
+        photo: payload.image,
+        caption: text,
+        parse_mode: 'MarkdownV2',
+      };
+    }
+
+    if (useCard && applicationUrl && path && poster) {
+      return {
+        text,
+        parse_mode: 'MarkdownV2',
+        link_preview_options: {
+          url: buildPreviewUrl(applicationUrl, {
+            title: payload.subject,
+            site: `${icon} ${heading}`,
+            desc:
+              type === Notification.MEDIA_AVAILABLE
+                ? payload.message ?? ''
+                : '',
+            img: poster,
+            to: path,
+          }),
+          prefer_small_media: true,
+          show_above_text: true,
+        },
+      };
+    }
+    // Without a public application URL there is no preview page, so fall back to the full poster
+    if (poster && type !== Notification.ISSUE_RESOLVED && payload.image) {
+      return {
+        photo: payload.image,
+        caption: text,
+        parse_mode: 'MarkdownV2',
+      };
+    }
+
+    return {
+      text,
+      parse_mode: 'MarkdownV2',
+      link_preview_options: { is_disabled: true },
+    };
   }
 
   private getNotificationPayload(
     type: Notification,
     payload: NotificationPayload
   ): Partial<TelegramMessagePayload | TelegramPhotoPayload> {
-    // Resolved issues use a compact, text-only format without the poster image
-    if (type === Notification.ISSUE_RESOLVED && payload.issue) {
-      return {
-        text: this.getResolvedIssueMessage(payload),
-        parse_mode: 'MarkdownV2',
-      };
+    const s = getTelegramStrings(getSettings().main.locale);
+
+    if (this.isCompactFormat(type, payload)) {
+      return this.getCompactNotificationPayload(type, payload, s);
     }
 
-    const { applicationUrl, applicationTitle } = getSettings().main;
+    const { applicationUrl } = getSettings().main;
 
     /* eslint-disable no-useless-escape */
     let message = `\*${this.escapeText(
@@ -120,7 +351,7 @@ class TelegramAgent
     }
 
     if (payload.request) {
-      message += `\n\n\*Angefragt von:\* ${this.escapeText(
+      message += `\n\n\*${this.escapeText(s.requestedBy)}:\* ${this.escapeText(
         payload.request?.requestedBy.displayName
       )}`;
 
@@ -129,64 +360,64 @@ class TelegramAgent
         case Notification.MEDIA_AUTO_REQUESTED:
           status =
             payload.media?.status === MediaStatus.PENDING
-              ? 'Pending Approval'
-              : 'Processing';
+              ? s.pendingApproval
+              : s.inProgress;
           break;
         case Notification.MEDIA_PENDING:
-          status = 'Ausstehende Genehmigung';
+          status = s.pendingApproval;
           break;
         case Notification.MEDIA_APPROVED:
         case Notification.MEDIA_AUTO_APPROVED:
-          status = 'In Bearbeitung';
+          status = s.inProgress;
           break;
         case Notification.MEDIA_AVAILABLE:
-          status = 'Verfügbar';
+          status = s.available;
           break;
         case Notification.MEDIA_DECLINED:
-          status = 'Abgelehnt';
+          status = s.declined;
           break;
         case Notification.MEDIA_FAILED:
-          status = 'Fehlgeschlagen';
+          status = s.failed;
           break;
       }
 
       if (status) {
-        message += `\n\*Anfrage Status:\* ${status}`;
+        message += `\n\*${this.escapeText(
+          s.requestStatus
+        )}:\* ${this.escapeText(status)}`;
       }
     }
 
     if (payload.issue) {
-      message += `\n\n\*Gemeldet von:\* ${this.escapeText(
+      message += `\n\n\*${this.escapeText(s.reportedBy)}:\* ${this.escapeText(
         payload.issue.createdBy.displayName
       )}`;
-      message += `\n\*Problem Typ:\* ${IssueTypeName[payload.issue.issueType]}`;
-      message += `\n\*Problem Status:\* ${
-        payload.issue.status === IssueStatus.OPEN ? 'Offen' : 'Gelöst'
-      }`;
+      message += `\n\*${this.escapeText(s.issueType)}:\* ${this.escapeText(
+        this.getIssueTypeName(s, payload.issue.issueType)
+      )}`;
+      message += `\n\*${this.escapeText(s.issueStatus)}:\* ${this.escapeText(
+        payload.issue.status === IssueStatus.OPEN ? s.open : s.resolved
+      )}`;
     }
 
     if (payload.comment?.message) {
-      message += `\n\n\*Kommentar von ${this.escapeText(
-        payload.comment.user.displayName
+      message += `\n\n\*${this.escapeText(
+        formatString(s.commentBy, { user: payload.comment.user.displayName })
       )}:\* ${this.escapeText(payload.comment.message)}`;
     }
 
     for (const extra of payload.extra ?? []) {
-      message += `\n\*${extra.name}:\* ${extra.value}`;
+      message += `\n\*${this.escapeText(
+        this.getExtraLabel(s, extra.name)
+      )}:\* ${this.escapeText(extra.value)}`;
     }
 
-    const url = applicationUrl
-      ? payload.issue
-        ? `${applicationUrl}/issues/${payload.issue.id}`
-        : payload.media
-        ? `${applicationUrl}/${payload.media.mediaType}/${payload.media.tmdbId}`
-        : undefined
-      : undefined;
+    const path = this.getTargetPath(payload);
 
-    if (url) {
-      message += `\n\n\[View ${
-        payload.issue ? 'Issue' : 'Media'
-      } in ${this.escapeText(applicationTitle)}\]\(${url}\)`;
+    if (applicationUrl && path) {
+      message += `\n\n\[${this.escapeText(
+        this.getLinkText(s, payload)
+      )}\]\(${applicationUrl}${path}\)`;
     }
     /* eslint-enable */
 

@@ -4,6 +4,7 @@ import {
   MediaStatus,
   MediaType,
 } from '@server/constants/media';
+import { ExtraName } from '@server/constants/notification';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
@@ -12,10 +13,26 @@ import notificationManager, { Notification } from '@server/lib/notifications';
 import logger from '@server/logger';
 import { truncate } from 'lodash';
 import type { EntitySubscriberInterface, UpdateEvent } from 'typeorm';
-import { EventSubscriber, In, Not } from 'typeorm';
+import { EventSubscriber, In, IsNull, Not } from 'typeorm';
 
 @EventSubscriber()
 export class MediaSubscriber implements EntitySubscriberInterface<Media> {
+  // Atomically marks the request as notified so each request only gets one
+  // "now available" notification, even if the media flips back and forth.
+  private async claimAvailabilityNotification(
+    request: MediaRequest
+  ): Promise<boolean> {
+    const result = await getRepository(MediaRequest)
+      .createQueryBuilder()
+      .update()
+      .set({ availabilityNotifiedAt: () => 'CURRENT_TIMESTAMP' })
+      .where('id = :id AND availabilityNotifiedAt IS NULL', { id: request.id })
+      .callListeners(false)
+      .execute();
+
+    return result.affected === 1;
+  }
+
   private async notifyAvailableMovie(
     entity: Media,
     dbEntity: Media,
@@ -34,6 +51,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
             },
             is4k,
             status: Not(MediaRequestStatus.DECLINED),
+            availabilityNotifiedAt: IsNull(),
           },
         });
 
@@ -46,7 +64,11 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
               language: 'de',
             });
 
-            relatedRequests.forEach((request) => {
+            for (const request of relatedRequests) {
+              if (!(await this.claimAvailabilityNotification(request))) {
+                continue;
+              }
+
               notificationManager.sendNotification(
                 Notification.MEDIA_AVAILABLE,
                 {
@@ -69,7 +91,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
                   request,
                 }
               );
-            });
+            }
           } catch (e) {
             logger.error('Something went wrong sending media notification(s)', {
               label: 'Notifications',
@@ -119,7 +141,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       const requestRepository = getRepository(MediaRequest);
       const processedRequests: number[] = [];
 
-      // Get all requests for this media
+      // Get all requests for this media that were not announced yet
       const requests = await requestRepository.find({
         where: {
           media: {
@@ -127,6 +149,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
           },
           is4k,
           status: Not(MediaRequestStatus.DECLINED),
+          availabilityNotifiedAt: IsNull(),
         },
       });
 
@@ -165,6 +188,11 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
               tvId: entity.tmdbId,
               language: 'de',
             });
+
+            if (!(await this.claimAvailabilityNotification(request))) {
+              continue;
+            }
+
             notificationManager.sendNotification(Notification.MEDIA_AVAILABLE, {
               event: `${is4k ? '4K ' : ''}Serienanfrage jetzt verfügbar`,
               subject: `${tv.name}${
@@ -182,7 +210,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
               media: entity,
               extra: [
                 {
-                  name: 'Angefragte Staffeln',
+                  name: ExtraName.REQUESTED_SEASONS,
                   value: request.seasons
                     .map((season) => season.seasonNumber)
                     .join(', '),

@@ -14,6 +14,8 @@ export interface NotificationPayload {
   notifyUser?: User;
   media?: Media;
   image?: string;
+  // TMDB poster, set when `image` may be something else (e.g. an issue attachment)
+  posterImage?: string;
   message?: string;
   extra?: { name: string; value: string }[];
   request?: MediaRequest;

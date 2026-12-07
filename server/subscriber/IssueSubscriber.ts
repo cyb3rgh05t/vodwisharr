@@ -1,6 +1,7 @@
 import TheMovieDb from '@server/api/themoviedb';
 import { IssueStatus, IssueType, IssueTypeName } from '@server/constants/issue';
 import { MediaType } from '@server/constants/media';
+import { ExtraName } from '@server/constants/notification';
 import Issue from '@server/entity/Issue';
 import IssueComment from '@server/entity/IssueComment';
 import notificationManager, { Notification } from '@server/lib/notifications';
@@ -76,12 +77,12 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
         image = `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tvshow.poster_path}`;
       }
 
+      const posterImage = image;
       const [firstComment] = sortBy(entity.comments, 'id');
       const combinedComment = this.getCombinedStatusComment(entity, type);
 
-      // Prefer the status-update comment attachment when reopening with
-      // image/comment so Telegram sends a single combined post with that image.
-      // Resolved notifications are text-only and ignore the image.
+      // Prefer the status-update comment attachment when resolving/reopening with
+      // image/comment so agents can send a single combined post with that image.
       if (combinedComment?.attachmentPath) {
         image = `${applicationUrl}${combinedComment.attachmentPath}`;
       } else if (firstComment.attachmentPath) {
@@ -92,13 +93,13 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
 
       if (entity.media.mediaType === MediaType.TV && entity.problemSeason > 0) {
         extra.push({
-          name: 'Betroffene Staffel',
+          name: ExtraName.PROBLEM_SEASON,
           value: entity.problemSeason.toString(),
         });
 
         if (entity.problemEpisode > 0) {
           extra.push({
-            name: 'Betroffene Episode',
+            name: ExtraName.PROBLEM_EPISODE,
             value: entity.problemEpisode.toString(),
           });
         }
@@ -131,7 +132,9 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
             : undefined,
         issue: entity,
         media: entity.media,
-        image: type === Notification.ISSUE_RESOLVED ? undefined : image,
+        image,
+        posterImage,
+        extra,
         notifyAdmin: true,
         notifySystem: true,
         notifyUser:

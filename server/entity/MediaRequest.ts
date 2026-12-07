@@ -12,6 +12,7 @@ import {
   MediaStatus,
   MediaType,
 } from '@server/constants/media';
+import { ExtraName } from '@server/constants/notification';
 import { getRepository } from '@server/datasource';
 import type { MediaRequestBody } from '@server/interfaces/api/requestInterfaces';
 import notificationManager, { Notification } from '@server/lib/notifications';
@@ -463,6 +464,10 @@ export class MediaRequest {
 
   @Column({ default: false })
   public isAutoRequest: boolean;
+
+  // Set once the "now available" notification was sent for this request
+  @Column({ type: 'datetime', nullable: true })
+  public availabilityNotifiedAt?: Date | null;
 
   constructor(init?: Partial<MediaRequest>) {
     Object.assign(this, init);
@@ -1246,7 +1251,7 @@ export class MediaRequest {
           image: `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tv.poster_path}`,
           extra: [
             {
-              name: 'Angefragte Staffeln',
+              name: ExtraName.REQUESTED_SEASONS,
               value: this.seasons
                 .map((season) => season.seasonNumber)
                 .join(', '),
