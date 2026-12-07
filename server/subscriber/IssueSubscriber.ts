@@ -79,8 +79,9 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
       const [firstComment] = sortBy(entity.comments, 'id');
       const combinedComment = this.getCombinedStatusComment(entity, type);
 
-      // Prefer the status-update comment attachment when resolving/reopening with
+      // Prefer the status-update comment attachment when reopening with
       // image/comment so Telegram sends a single combined post with that image.
+      // Resolved notifications are text-only and ignore the image.
       if (combinedComment?.attachmentPath) {
         image = `${applicationUrl}${combinedComment.attachmentPath}`;
       } else if (firstComment.attachmentPath) {
@@ -130,8 +131,7 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
             : undefined,
         issue: entity,
         media: entity.media,
-        image,
-        extra,
+        image: type === Notification.ISSUE_RESOLVED ? undefined : image,
         notifyAdmin: true,
         notifySystem: true,
         notifyUser:

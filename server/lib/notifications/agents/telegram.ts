@@ -61,10 +61,54 @@ class TelegramAgent
     return text ? text.replace(/[_*[\]()~>#+=|{}.!-]/gi, (x) => '\\' + x) : '';
   }
 
+  private getResolvedIssueMessage(payload: NotificationPayload): string {
+    const { applicationUrl } = getSettings().main;
+    const issue = payload.issue as NonNullable<NotificationPayload['issue']>;
+
+    /* eslint-disable no-useless-escape */
+    let message = `✅ \*${this.escapeText(payload.event)}\*`;
+    message += `\n🎬 \*${this.escapeText(payload.subject)}\*\n`;
+
+    if (payload.comment?.message) {
+      message += `\n💬 Lösung: ${this.escapeText(payload.comment.message)}`;
+    }
+
+    for (const extra of payload.extra ?? []) {
+      message += `\n📺 ${this.escapeText(extra.name)}: ${this.escapeText(
+        extra.value
+      )}`;
+    }
+
+    message += `\n👤 Gemeldet von: ${this.escapeText(
+      issue.createdBy.displayName
+    )}`;
+
+    if (issue.modifiedBy) {
+      message += `\n🛠 Gelöst von: ${this.escapeText(
+        issue.modifiedBy.displayName
+      )}`;
+    }
+
+    if (applicationUrl) {
+      message += `\n\n🔗 \[Problem ansehen\]\(${applicationUrl}/issues/${issue.id}\)`;
+    }
+    /* eslint-enable */
+
+    return message;
+  }
+
   private getNotificationPayload(
     type: Notification,
     payload: NotificationPayload
   ): Partial<TelegramMessagePayload | TelegramPhotoPayload> {
+    // Resolved issues use a compact, text-only format without the poster image
+    if (type === Notification.ISSUE_RESOLVED && payload.issue) {
+      return {
+        text: this.getResolvedIssueMessage(payload),
+        parse_mode: 'MarkdownV2',
+      };
+    }
+
     const { applicationUrl, applicationTitle } = getSettings().main;
 
     /* eslint-disable no-useless-escape */
@@ -163,10 +207,10 @@ class TelegramAgent
     payload: NotificationPayload
   ): Promise<boolean> {
     const settings = this.getSettings();
-    const endpoint = `${this.baseUrl}bot${settings.options.botAPI}/${
-      payload.image ? 'sendPhoto' : 'sendMessage'
-    }`;
     const notificationPayload = this.getNotificationPayload(type, payload);
+    const endpoint = `${this.baseUrl}bot${settings.options.botAPI}/${
+      'photo' in notificationPayload ? 'sendPhoto' : 'sendMessage'
+    }`;
 
     // Send system notification
     if (
