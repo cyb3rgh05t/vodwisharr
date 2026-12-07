@@ -22,7 +22,14 @@ const baseCacheDirectory = process.env.CONFIG_DIRECTORY
   ? `${process.env.CONFIG_DIRECTORY}/cache/images`
   : path.join(__dirname, '../../config/cache/images');
 
+// Single leading slash, no scheme/host/userinfo/backslash/dot-segment tricks
+const SAFE_IMAGE_PATH = /^\/(?!\/)[A-Za-z0-9_\-./]+$/;
+
 class ImageProxy {
+  public static isValidPath(imagePath: string): boolean {
+    return SAFE_IMAGE_PATH.test(imagePath) && !imagePath.includes('..');
+  }
+
   public static async clearCache(key: string) {
     let deletedImages = 0;
     const cacheDirectory = path.join(baseCacheDirectory, key);
@@ -114,6 +121,7 @@ class ImageProxy {
     this.key = key;
     this.axios = axios.create({
       baseURL: baseUrl,
+      maxRedirects: 0,
     });
 
     if (options.rateLimitOptions) {
@@ -122,6 +130,10 @@ class ImageProxy {
   }
 
   public async getImage(path: string): Promise<ImageResponse> {
+    if (!ImageProxy.isValidPath(path)) {
+      throw new Error('Invalid image path');
+    }
+
     const cacheKey = this.getCacheKey(path);
 
     const imageResponse = await this.get(cacheKey);
@@ -187,12 +199,19 @@ class ImageProxy {
       });
 
       const buffer = Buffer.from(response.data, 'binary');
-      const extension = path.split('.').pop() ?? '';
+      const rawExtension = path.split('.').pop() ?? '';
+      const extension = /^[A-Za-z0-9]{1,5}$/.test(rawExtension)
+        ? rawExtension
+        : '';
       const maxAge = Number(
-        (response.headers['cache-control'] ?? '0').split('=')[1]
+        String(response.headers['cache-control'] ?? '0').split('=')[1]
       );
       const expireAt = Date.now() + maxAge * 1000;
-      const etag = (response.headers.etag ?? '').replace(/"/g, '');
+      // The etag ends up in a filename, so never trust upstream characters
+      const etag = String(response.headers.etag ?? '').replace(
+        /[^A-Za-z0-9_-]/g,
+        ''
+      );
 
       await this.writeToCacheDir(
         directory,
@@ -233,6 +252,10 @@ class ImageProxy {
     etag: string
   ) {
     const filename = join(dir, `${maxAge}.${expireAt}.${etag}.${extension}`);
+
+    if (path.dirname(filename) !== dir) {
+      throw new Error('Invalid cache file path');
+    }
 
     await promises.rm(dir, { force: true, recursive: true }).catch(() => {
       // do nothing

@@ -15,6 +15,11 @@ const tmdbImageProxy = new ImageProxy('tmdb', 'https://image.tmdb.org', {
  */
 router.get('/*', async (req, res) => {
   const imagePath = req.path.replace('/image', '');
+
+  if (!ImageProxy.isValidPath(imagePath)) {
+    return res.status(400).send();
+  }
+
   try {
     const imageData = await tmdbImageProxy.getImage(imagePath);
 
