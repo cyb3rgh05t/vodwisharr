@@ -1,7 +1,9 @@
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
-import MediaGridCard from '@app/components/Common/MediaGridCard';
+import MediaGridCard, {
+  GRID_CARD_RATIO,
+} from '@app/components/Common/MediaGridCard';
 import { issueOptions } from '@app/components/IssueModal/constants';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -55,8 +57,9 @@ const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
     return (
       <div
         className={`w-full animate-pulse rounded-xl bg-gray-800 ${
-          layout === 'grid' ? 'aspect-video' : 'h-64 xl:h-28'
+          layout === 'grid' ? '' : 'h-64 xl:h-28'
         }`}
+        style={layout === 'grid' ? GRID_CARD_RATIO : undefined}
         ref={ref}
       />
     );

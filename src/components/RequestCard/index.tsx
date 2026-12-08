@@ -64,6 +64,7 @@ interface RequestCardErrorProps {
 const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
   const { hasPermission } = useUser();
   const intl = useIntl();
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { plexUrl, plexUrl4k } = useDeepLinks({
     plexUrl: requestData?.media?.plexUrl,
@@ -73,10 +74,16 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
   });
 
   const deleteRequest = async () => {
-    await axios.delete(`/api/v1/media/${requestData?.media.id}`);
-    mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-    mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-    mutate('/api/v1/request/count');
+    setIsDeleting(true);
+
+    try {
+      await axios.delete(`/api/v1/media/${requestData?.media.id}`);
+      mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
+      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+      mutate('/api/v1/request/count');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -178,6 +185,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                       buttonType="danger"
                       buttonSize="sm"
                       className="mt-4 hidden sm:block"
+                      isLoading={isDeleting}
                       onClick={() => deleteRequest()}
                     >
                       <TrashIcon />
@@ -190,6 +198,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                         buttonType="danger"
                         buttonSize="sm"
                         className="mt-4 sm:hidden"
+                        isLoading={isDeleting}
                         onClick={() => deleteRequest()}
                       >
                         <TrashIcon />
@@ -218,6 +227,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
   const { user, hasPermission } = useUser();
   const { addToast } = useToasts();
   const [isRetrying, setRetrying] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const url =
     request.type === 'movie'
@@ -259,9 +269,15 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
   };
 
   const deleteRequest = async () => {
-    await axios.delete(`/api/v1/request/${request.id}`);
-    mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-    mutate('/api/v1/request/count');
+    setIsDeleting(true);
+
+    try {
+      await axios.delete(`/api/v1/request/${request.id}`);
+      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+      mutate('/api/v1/request/count');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const retryRequest = async () => {
@@ -551,6 +567,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                     buttonType="danger"
                     buttonSize="sm"
                     className="hidden sm:block"
+                    isLoading={isDeleting}
                     onClick={() => deleteRequest()}
                   >
                     <XMarkIcon />
@@ -561,6 +578,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                       buttonType="danger"
                       buttonSize="sm"
                       className="sm:hidden"
+                      isLoading={isDeleting}
                       onClick={() => deleteRequest()}
                     >
                       <XMarkIcon />

@@ -1,9 +1,10 @@
 import Button from '@app/components/Common/Button';
 import useClickOutside from '@app/hooks/useClickOutside';
-import { forwardRef, useRef, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
 
 interface ConfirmButtonProps {
-  onClick: () => void;
+  // A returned promise keeps the button in a loading state until it settles
+  onClick: () => void | Promise<unknown>;
   confirmText: React.ReactNode;
   className?: string;
   buttonSize?: 'default' | 'lg' | 'md' | 'sm';
@@ -13,21 +14,49 @@ interface ConfirmButtonProps {
 const ConfirmButton = forwardRef<HTMLButtonElement, ConfirmButtonProps>(
   ({ onClick, children, confirmText, className, buttonSize }, parentRef) => {
     const ref = useRef(null);
-    useClickOutside(ref, () => setIsClicked(false));
+    const mounted = useRef(true);
     const [isClicked, setIsClicked] = useState(false);
+    const [isPending, setIsPending] = useState(false);
+
+    useClickOutside(ref, () => {
+      if (!isPending) {
+        setIsClicked(false);
+      }
+    });
+
+    useEffect(() => {
+      mounted.current = true;
+
+      return () => {
+        mounted.current = false;
+      };
+    }, []);
+
     return (
       <Button
         ref={parentRef}
         buttonType="danger"
         buttonSize={buttonSize}
+        isLoading={isPending}
         className={`relative overflow-hidden ${className}`}
         onClick={(e) => {
           e.preventDefault();
 
           if (!isClicked) {
             setIsClicked(true);
-          } else {
-            onClick();
+            return;
+          }
+
+          const result = onClick();
+
+          if (result instanceof Promise) {
+            setIsPending(true);
+            result.finally(() => {
+              if (mounted.current) {
+                setIsPending(false);
+                setIsClicked(false);
+              }
+            });
           }
         }}
       >

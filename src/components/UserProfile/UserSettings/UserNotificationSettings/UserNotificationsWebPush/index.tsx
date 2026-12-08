@@ -111,50 +111,55 @@ const UserWebPushSettings = () => {
   // Deletes/disables corresponding push subscription from database
   const disablePushNotifications = async (p256dh?: string) => {
     if ('serviceWorker' in navigator && user?.id) {
-      navigator.serviceWorker.getRegistration('/sw.js').then((registration) => {
-        registration?.pushManager
-          .getSubscription()
-          .then(async (subscription) => {
-            const parsedSub = JSON.parse(JSON.stringify(subscription));
+      await navigator.serviceWorker
+        .getRegistration('/sw.js')
+        .then((registration) => {
+          return registration?.pushManager
+            .getSubscription()
+            .then(async (subscription) => {
+              const parsedSub = JSON.parse(JSON.stringify(subscription));
 
-            await axios.delete(
-              `/api/v1/user/${user?.id}/pushSubscription/${
-                p256dh ? p256dh : parsedSub.keys.p256dh
-              }`
-            );
-            if (subscription && (p256dh === parsedSub.keys.p256dh || !p256dh)) {
-              subscription.unsubscribe();
-              setWebPushEnabled(false);
-            }
-            addToast(
-              intl.formatMessage(
-                p256dh
-                  ? messages.subscriptiondeleted
-                  : messages.webpushhasbeendisabled
-              ),
-              {
-                autoDismiss: true,
-                appearance: 'success',
+              await axios.delete(
+                `/api/v1/user/${user?.id}/pushSubscription/${
+                  p256dh ? p256dh : parsedSub.keys.p256dh
+                }`
+              );
+              if (
+                subscription &&
+                (p256dh === parsedSub.keys.p256dh || !p256dh)
+              ) {
+                subscription.unsubscribe();
+                setWebPushEnabled(false);
               }
-            );
-          })
-          .catch(function () {
-            addToast(
-              intl.formatMessage(
-                p256dh
-                  ? messages.subscriptiondeleteerror
-                  : messages.disablingwebpusherror
-              ),
-              {
-                autoDismiss: true,
-                appearance: 'error',
-              }
-            );
-          })
-          .finally(function () {
-            revalidateDevices();
-          });
-      });
+              addToast(
+                intl.formatMessage(
+                  p256dh
+                    ? messages.subscriptiondeleted
+                    : messages.webpushhasbeendisabled
+                ),
+                {
+                  autoDismiss: true,
+                  appearance: 'success',
+                }
+              );
+            })
+            .catch(function () {
+              addToast(
+                intl.formatMessage(
+                  p256dh
+                    ? messages.subscriptiondeleteerror
+                    : messages.disablingwebpusherror
+                ),
+                {
+                  autoDismiss: true,
+                  appearance: 'error',
+                }
+              );
+            })
+            .finally(function () {
+              revalidateDevices();
+            });
+        });
     }
   };
 

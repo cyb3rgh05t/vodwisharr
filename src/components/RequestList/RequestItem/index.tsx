@@ -2,7 +2,9 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
-import MediaGridCard from '@app/components/Common/MediaGridCard';
+import MediaGridCard, {
+  GRID_CARD_RATIO,
+} from '@app/components/Common/MediaGridCard';
 import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useDeepLinks from '@app/hooks/useDeepLinks';
@@ -60,11 +62,18 @@ const RequestItemError = ({
 }: RequestItemErrorProps) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const deleteRequest = async () => {
-    await axios.delete(`/api/v1/media/${requestData?.media.id}`);
-    revalidateList();
-    mutate('/api/v1/request/count');
+    setIsDeleting(true);
+
+    try {
+      await axios.delete(`/api/v1/media/${requestData?.media.id}`);
+      revalidateList();
+      mutate('/api/v1/request/count');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const { plexUrl, plexUrl4k } = useDeepLinks({
@@ -262,6 +271,7 @@ const RequestItemError = ({
           <Button
             className="w-full"
             buttonType="danger"
+            isLoading={isDeleting}
             onClick={() => deleteRequest()}
           >
             <TrashIcon />
@@ -302,6 +312,10 @@ const RequestItem = ({
     `/api/v1/request/${request.id}`,
     {
       fallbackData: request,
+      // The list already delivers fresh data: skip the per-card refetch on mount and
+      // focus, otherwise a long list fires one request per card
+      revalidateOnMount: false,
+      revalidateOnFocus: false,
       refreshInterval: refreshIntervalHelper(
         {
           downloadStatus: request.media.downloadStatus,
@@ -357,8 +371,9 @@ const RequestItem = ({
     return (
       <div
         className={`w-full animate-pulse rounded-xl bg-gray-800 ${
-          layout === 'grid' ? 'aspect-video' : 'h-64 xl:h-28'
+          layout === 'grid' ? '' : 'h-64 xl:h-28'
         }`}
+        style={layout === 'grid' ? GRID_CARD_RATIO : undefined}
         ref={ref}
       />
     );

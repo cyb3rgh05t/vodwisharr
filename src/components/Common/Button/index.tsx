@@ -1,3 +1,4 @@
+import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import type { ForwardedRef } from 'react';
 import React from 'react';
 
@@ -24,6 +25,8 @@ type Element<P extends ElementTypes = 'button'> = P extends 'a'
 type BaseProps<P> = {
   buttonType?: ButtonType;
   buttonSize?: 'default' | 'lg' | 'md' | 'sm';
+  // Shows a spinner in place of the content and disables the button
+  isLoading?: boolean;
   // Had to do declare this manually as typescript would assume e was of type any otherwise
   onClick?: (
     e: React.MouseEvent<P extends 'a' ? HTMLAnchorElement : HTMLButtonElement>
@@ -38,6 +41,7 @@ function Button<P extends ElementTypes = 'button'>(
   {
     buttonType = 'default',
     buttonSize = 'default',
+    isLoading = false,
     as,
     children,
     className,
@@ -48,6 +52,9 @@ function Button<P extends ElementTypes = 'button'>(
   const buttonStyle = [
     'inline-flex items-center justify-center border leading-5 font-medium rounded-md focus:outline-none transition ease-in-out duration-150 cursor-pointer disabled:opacity-50 whitespace-nowrap',
   ];
+  if (isLoading) {
+    buttonStyle.push('relative');
+  }
   switch (buttonType) {
     case 'primary':
       buttonStyle.push(
@@ -94,6 +101,21 @@ function Button<P extends ElementTypes = 'button'>(
 
   buttonStyle.push(className ?? '');
 
+  // The content stays in the layout (invisible) so the button keeps its width
+  const content = isLoading ? (
+    <>
+      <span className="invisible flex items-center">{children}</span>
+      <span className="absolute inset-0 flex items-center justify-center">
+        <ArrowPathIcon
+          className="h-4 w-4 animate-spin"
+          style={{ animationDirection: 'reverse' }}
+        />
+      </span>
+    </>
+  ) : (
+    <span className="flex items-center">{children}</span>
+  );
+
   if (as === 'a') {
     return (
       <a
@@ -101,17 +123,20 @@ function Button<P extends ElementTypes = 'button'>(
         {...(props as React.ComponentProps<'a'>)}
         ref={ref as ForwardedRef<HTMLAnchorElement>}
       >
-        <span className="flex items-center">{children}</span>
+        {content}
       </a>
     );
   } else {
+    const buttonProps = props as React.ComponentProps<'button'>;
+
     return (
       <button
         className={buttonStyle.join(' ')}
-        {...(props as React.ComponentProps<'button'>)}
+        {...buttonProps}
+        disabled={isLoading || buttonProps.disabled}
         ref={ref as ForwardedRef<HTMLButtonElement>}
       >
-        <span className="flex items-center">{children}</span>
+        {content}
       </button>
     );
   }

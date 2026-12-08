@@ -5,6 +5,10 @@ import Link from 'next/link';
 export const MEDIA_GRID_CLASSES =
   'grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3 py-2';
 
+// Applied inline: the aspect-ratio plugin in the Tailwind setup overrides the aspect-video class.
+// Without a real height the lazy-loading placeholders collapse and all load at once.
+export const GRID_CARD_RATIO = { aspectRatio: '16 / 9' } as const;
+
 interface MediaGridCardProps {
   href: string;
   backdropPath?: string;
@@ -25,8 +29,11 @@ const MediaGridCard = ({
   actions,
 }: MediaGridCardProps) => {
   return (
-    // aspect-video is only a minimum: the card grows if the content needs more room
-    <div className="aspect-video relative flex w-full rounded-xl bg-gray-800 p-3 text-gray-400 shadow ring-1 ring-gray-700">
+    // The ratio is only a minimum: the card grows if the content needs more room
+    <div
+      className="relative flex w-full rounded-xl bg-gray-800 p-3 text-gray-400 shadow ring-1 ring-gray-700"
+      style={GRID_CARD_RATIO}
+    >
       <div className="absolute inset-0 z-0 overflow-hidden rounded-xl">
         {backdropPath && (
           <CachedImage

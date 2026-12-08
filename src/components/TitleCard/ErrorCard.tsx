@@ -2,6 +2,7 @@ import Button from '@app/components/Common/Button';
 import globalMessages from '@app/i18n/globalMessages';
 import { CheckIcon, TrashIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
+import { useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { mutate } from 'swr';
 
@@ -22,11 +23,18 @@ const messages = defineMessages({
 
 const Error = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
   const intl = useIntl();
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const deleteMedia = async () => {
-    await axios.delete(`/api/v1/media/${id}`);
-    mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-    mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+    setIsDeleting(true);
+
+    try {
+      await axios.delete(`/api/v1/media/${id}`);
+      mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
+      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -113,6 +121,7 @@ const Error = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
             <Button
               buttonType="danger"
               buttonSize="sm"
+              isLoading={isDeleting}
               onClick={(e) => {
                 e.preventDefault();
                 deleteMedia();

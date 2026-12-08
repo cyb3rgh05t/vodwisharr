@@ -64,6 +64,7 @@ const DiscoverSliderEdit = ({
   const intl = useIntl();
   const { addToast } = useToasts();
   const [isEditing, setIsEditing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<keyof typeof Position>(
     Position.None
@@ -76,6 +77,8 @@ const DiscoverSliderEdit = ({
   });
 
   const deleteSlider = async () => {
+    setIsDeleting(true);
+
     try {
       await axios.delete(`/api/v1/settings/discover/${slider.id}`);
       addToast(intl.formatMessage(messages.deletesuccess), {
@@ -88,6 +91,8 @@ const DiscoverSliderEdit = ({
         appearance: 'error',
         autoDismiss: true,
       });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -275,6 +280,7 @@ const DiscoverSliderEdit = ({
                 data-testid="discover-slider-remove-button"
                 buttonType="danger"
                 buttonSize="sm"
+                isLoading={isDeleting}
                 onClick={() => {
                   deleteSlider();
                 }}

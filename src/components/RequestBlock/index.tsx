@@ -65,14 +65,17 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
 
   const deleteRequest = async () => {
     setIsUpdating(true);
-    await axios.delete(`/api/v1/request/${request.id}`);
 
-    if (onUpdate) {
-      onUpdate();
-      mutate('/api/v1/request/count');
+    try {
+      await axios.delete(`/api/v1/request/${request.id}`);
+
+      if (onUpdate) {
+        onUpdate();
+        mutate('/api/v1/request/count');
+      }
+    } finally {
+      setIsUpdating(false);
     }
-
-    setIsUpdating(false);
   };
 
   return (
@@ -172,7 +175,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                 <Button
                   buttonType="danger"
                   onClick={() => deleteRequest()}
-                  disabled={isUpdating}
+                  isLoading={isUpdating}
                 >
                   <TrashIcon className="icon-sm" />
                 </Button>

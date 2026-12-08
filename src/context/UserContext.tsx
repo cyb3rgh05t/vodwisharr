@@ -23,9 +23,15 @@ export const UserContext = ({ initialUser, children }: UserContextProps) => {
   }, [router.pathname, revalidate]);
 
   useEffect(() => {
+    // Only a rejected session should log the user out; timeouts or server errors
+    // (e.g. while the server is busy) must not bounce the user to the login page
+    const status = (error as { response?: { status?: number } } | undefined)
+      ?.response?.status;
+    const sessionInvalid = status === 401 || status === 403;
+
     if (
       !router.pathname.match(/(setup|login|resetpassword)/) &&
-      (!user || error) &&
+      (!user || sessionInvalid) &&
       !routing.current
     ) {
       routing.current = true;

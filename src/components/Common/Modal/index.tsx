@@ -7,7 +7,7 @@ import { useLockBodyScroll } from '@app/hooks/useLockBodyScroll';
 import globalMessages from '@app/i18n/globalMessages';
 import { Transition } from '@headlessui/react';
 import type { MouseEvent } from 'react';
-import React, { Fragment, useRef } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useIntl } from 'react-intl';
 
@@ -15,7 +15,8 @@ interface ModalProps {
   title?: string;
   subTitle?: string;
   onCancel?: (e?: MouseEvent<HTMLElement>) => void;
-  onOk?: (e?: MouseEvent<HTMLButtonElement>) => void;
+  // A returned promise keeps the OK button in a loading state until it settles
+  onOk?: (e?: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
   onSecondary?: (e?: MouseEvent<HTMLButtonElement>) => void;
   onTertiary?: (e?: MouseEvent<HTMLButtonElement>) => void;
   cancelText?: string;
@@ -66,8 +67,32 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
   ) => {
     const intl = useIntl();
     const modalRef = useRef<HTMLDivElement>(null);
+    const mounted = useRef(true);
+    const [okPending, setOkPending] = useState(false);
+
+    useEffect(() => {
+      mounted.current = true;
+
+      return () => {
+        mounted.current = false;
+      };
+    }, []);
+
+    const handleOk = (e: MouseEvent<HTMLButtonElement>) => {
+      const result = onOk?.(e);
+
+      if (result instanceof Promise) {
+        setOkPending(true);
+        result.finally(() => {
+          if (mounted.current) {
+            setOkPending(false);
+          }
+        });
+      }
+    };
+
     useClickOutside(modalRef, () => {
-      if (onCancel && backgroundClickable) {
+      if (onCancel && backgroundClickable && !okPending) {
         onCancel();
       }
     });
@@ -180,9 +205,10 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
               {typeof onOk === 'function' && (
                 <Button
                   buttonType={okButtonType}
-                  onClick={onOk}
+                  onClick={handleOk}
                   className="ml-3"
                   disabled={okDisabled}
+                  isLoading={okPending}
                   data-testid="modal-ok-button"
                 >
                   {okText ? okText : 'Ok'}
@@ -214,6 +240,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                   buttonType={cancelButtonType}
                   onClick={onCancel}
                   className="ml-3 sm:ml-0"
+                  disabled={okPending}
                   data-testid="modal-cancel-button"
                 >
                   {cancelText
