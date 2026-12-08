@@ -7,14 +7,11 @@ import PageTitle from '@app/components/Common/PageTitle';
 import type { ViewMode } from '@app/components/Common/ViewToggle';
 import ViewToggle from '@app/components/Common/ViewToggle';
 import IssueItem from '@app/components/IssueList/IssueItem';
-import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import {
   ArrowPathIcon,
   BarsArrowDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   FunnelIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid';
@@ -47,6 +44,9 @@ enum Filter {
 
 type Sort = 'added' | 'modified';
 
+// No pagination: everything is fetched at once (items load their details lazily)
+const SHOW_ALL = 100000;
+
 const IssueList = () => {
   const intl = useIntl();
   const router = useRouter();
@@ -54,22 +54,15 @@ const IssueList = () => {
   const { addToast } = useToasts();
   const [currentFilter, setCurrentFilter] = useState<Filter>(Filter.OPEN);
   const [currentSort, setCurrentSort] = useState<Sort>('added');
-  const [currentPageSize, setCurrentPageSize] = useState<number>(10);
   const [currentView, setCurrentView] = useState<ViewMode>('list');
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const page = router.query.page ? Number(router.query.page) : 1;
-  const pageIndex = page - 1;
-  const updateQueryParams = useUpdateQueryParams({ page: page.toString() });
 
   const {
     data,
     error,
     mutate: revalidate,
   } = useSWR<IssueResultsResponse>(
-    `/api/v1/issue?take=${currentPageSize}&skip=${
-      pageIndex * currentPageSize
-    }&filter=${currentFilter}&sort=${currentSort}`
+    `/api/v1/issue?take=${SHOW_ALL}&skip=0&filter=${currentFilter}&sort=${currentSort}`
   );
 
   const { data: issueCount } = useSWR<{ closed: number }>(
@@ -113,7 +106,6 @@ const IssueList = () => {
 
       setCurrentFilter(filterSettings.currentFilter);
       setCurrentSort(filterSettings.currentSort);
-      setCurrentPageSize(filterSettings.currentPageSize);
       setCurrentView(filterSettings.currentView === 'grid' ? 'grid' : 'list');
     }
 
@@ -130,11 +122,10 @@ const IssueList = () => {
       JSON.stringify({
         currentFilter,
         currentSort,
-        currentPageSize,
         currentView,
       })
     );
-  }, [currentFilter, currentSort, currentPageSize, currentView]);
+  }, [currentFilter, currentSort, currentView]);
 
   if (!data && !error) {
     return <LoadingSpinner />;
@@ -143,9 +134,6 @@ const IssueList = () => {
   if (!data) {
     return <LoadingSpinner />;
   }
-
-  const hasNextPage = data.pageInfo.pages > pageIndex + 1;
-  const hasPrevPage = pageIndex > 0;
 
   return (
     <>
@@ -275,76 +263,6 @@ const IssueList = () => {
           )}
         </div>
       )}
-      <div className="actions">
-        <nav
-          className="mb-3 flex flex-col items-center space-y-3 sm:flex-row sm:space-y-0"
-          aria-label="Pagination"
-        >
-          <div className="hidden lg:flex lg:flex-1">
-            <p className="text-sm">
-              {data.results.length > 0 &&
-                intl.formatMessage(globalMessages.showingresults, {
-                  from: pageIndex * currentPageSize + 1,
-                  to:
-                    data.results.length < currentPageSize
-                      ? pageIndex * currentPageSize + data.results.length
-                      : (pageIndex + 1) * currentPageSize,
-                  total: data.pageInfo.results,
-                  strong: (msg: React.ReactNode) => (
-                    <span className="font-medium">{msg}</span>
-                  ),
-                })}
-            </p>
-          </div>
-          <div className="flex justify-center sm:flex-1 sm:justify-start lg:justify-center">
-            <span className="-mt-3 items-center truncate text-sm sm:mt-0">
-              {intl.formatMessage(globalMessages.resultsperpage, {
-                pageSize: (
-                  <select
-                    id="pageSize"
-                    name="pageSize"
-                    onChange={(e) => {
-                      setCurrentPageSize(Number(e.target.value));
-                      router
-                        .push({
-                          pathname: router.pathname,
-                          query: router.query.userId
-                            ? { userId: router.query.userId }
-                            : {},
-                        })
-                        .then(() => window.scrollTo(0, 0));
-                    }}
-                    value={currentPageSize}
-                    className="short inline"
-                  >
-                    <option value="5">5</option>
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                  </select>
-                ),
-              })}
-            </span>
-          </div>
-          <div className="flex flex-auto justify-center space-x-2 sm:flex-1 sm:justify-end">
-            <Button
-              disabled={!hasPrevPage}
-              onClick={() => updateQueryParams('page', (page - 1).toString())}
-            >
-              <ChevronLeftIcon />
-              <span>{intl.formatMessage(globalMessages.previous)}</span>
-            </Button>
-            <Button
-              disabled={!hasNextPage}
-              onClick={() => updateQueryParams('page', (page + 1).toString())}
-            >
-              <span>{intl.formatMessage(globalMessages.next)}</span>
-              <ChevronRightIcon />
-            </Button>
-          </div>
-        </nav>
-      </div>
     </>
   );
 };
