@@ -11,6 +11,7 @@ import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import {
+  ArrowPathIcon,
   BarsArrowDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -32,6 +33,7 @@ const messages = defineMessages({
   sortAdded: 'Most Recent',
   sortModified: 'Last Modified',
   deleteavailable: 'Delete All Available ({count})',
+  deleting: 'Deleting…',
   availabledeleted:
     '{count, plural, one {# available request} other {# available requests}} deleted.',
   availabledeletefailed:
@@ -62,6 +64,7 @@ const RequestList = () => {
   const [currentSort, setCurrentSort] = useState<Sort>('added');
   const [currentPageSize, setCurrentPageSize] = useState<number>(10);
   const [currentView, setCurrentView] = useState<ViewMode>('list');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const page = router.query.page ? Number(router.query.page) : 1;
   const pageIndex = page - 1;
@@ -95,6 +98,8 @@ const RequestList = () => {
     availableCount > 0;
 
   const deleteAvailable = async () => {
+    setIsDeleting(true);
+
     try {
       const response = await axios.delete<{ deleted: number }>(
         '/api/v1/request/available'
@@ -112,6 +117,8 @@ const RequestList = () => {
         autoDismiss: true,
         appearance: 'error',
       });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -257,18 +264,28 @@ const RequestList = () => {
           <ViewToggle value={currentView} onChange={setCurrentView} />
           {canDeleteAvailable && (
             <div className="mb-2 sm:mb-0 sm:ml-2">
-              <ConfirmButton
-                onClick={deleteAvailable}
-                confirmText={intl.formatMessage(globalMessages.areyousure)}
-                className="w-full"
-              >
-                <TrashIcon />
-                <span>
-                  {intl.formatMessage(messages.deleteavailable, {
-                    count: availableCount,
-                  })}
-                </span>
-              </ConfirmButton>
+              {isDeleting ? (
+                <Button buttonType="danger" className="w-full" disabled>
+                  <ArrowPathIcon
+                    className="animate-spin"
+                    style={{ animationDirection: 'reverse' }}
+                  />
+                  <span>{intl.formatMessage(messages.deleting)}</span>
+                </Button>
+              ) : (
+                <ConfirmButton
+                  onClick={deleteAvailable}
+                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  className="w-full"
+                >
+                  <TrashIcon />
+                  <span>
+                    {intl.formatMessage(messages.deleteavailable, {
+                      count: availableCount,
+                    })}
+                  </span>
+                </ConfirmButton>
+              )}
             </div>
           )}
         </div>

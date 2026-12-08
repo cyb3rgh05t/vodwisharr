@@ -11,6 +11,7 @@ import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import {
+  ArrowPathIcon,
   BarsArrowDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -31,6 +32,7 @@ const messages = defineMessages({
   sortModified: 'Last Modified',
   showallissues: 'Show All Issues',
   deleteresolved: 'Delete All Resolved ({count})',
+  deleting: 'Deleting…',
   resolveddeleted:
     '{count, plural, one {# resolved issue} other {# resolved issues}} deleted.',
   resolveddeletefailed:
@@ -54,6 +56,7 @@ const IssueList = () => {
   const [currentSort, setCurrentSort] = useState<Sort>('added');
   const [currentPageSize, setCurrentPageSize] = useState<number>(10);
   const [currentView, setCurrentView] = useState<ViewMode>('list');
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const page = router.query.page ? Number(router.query.page) : 1;
   const pageIndex = page - 1;
@@ -77,6 +80,8 @@ const IssueList = () => {
     hasPermission(Permission.MANAGE_ISSUES) && resolvedCount > 0;
 
   const deleteResolved = async () => {
+    setIsDeleting(true);
+
     try {
       const response = await axios.delete<{ deleted: number }>(
         '/api/v1/issue/resolved'
@@ -94,6 +99,8 @@ const IssueList = () => {
         autoDismiss: true,
         appearance: 'error',
       });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -206,18 +213,28 @@ const IssueList = () => {
           <ViewToggle value={currentView} onChange={setCurrentView} />
           {canDeleteResolved && (
             <div className="mb-2 sm:mb-0 sm:ml-2">
-              <ConfirmButton
-                onClick={deleteResolved}
-                confirmText={intl.formatMessage(globalMessages.areyousure)}
-                className="w-full"
-              >
-                <TrashIcon />
-                <span>
-                  {intl.formatMessage(messages.deleteresolved, {
-                    count: resolvedCount,
-                  })}
-                </span>
-              </ConfirmButton>
+              {isDeleting ? (
+                <Button buttonType="danger" className="w-full" disabled>
+                  <ArrowPathIcon
+                    className="animate-spin"
+                    style={{ animationDirection: 'reverse' }}
+                  />
+                  <span>{intl.formatMessage(messages.deleting)}</span>
+                </Button>
+              ) : (
+                <ConfirmButton
+                  onClick={deleteResolved}
+                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  className="w-full"
+                >
+                  <TrashIcon />
+                  <span>
+                    {intl.formatMessage(messages.deleteresolved, {
+                      count: resolvedCount,
+                    })}
+                  </span>
+                </ConfirmButton>
+              )}
             </div>
           )}
         </div>
