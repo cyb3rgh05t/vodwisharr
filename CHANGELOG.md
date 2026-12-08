@@ -1,3 +1,18 @@
+# [2.0.1](https://github.com/cyb3rgh05t/vodwisharr/compare/v1.40.0...v2.0.1) (2026-12-08)
+
+### Features
+
+- **requests/issues:** grid card view with a list/grid toggle on the Requests and Issues pages (choice is remembered)
+- **notifications:** new compact Telegram formats for available, issue reported, comment, resolved and reopened, with a small poster preview card
+  - Resolved issues show who resolved them
+  - Telegram texts and link labels follow the panel language (de, en, fr, es, it, nl)
+
+### Bug Fixes
+
+- **notifications:** each request is now announced as available only once (fixes duplicate availability posts hours apart)
+- **security:** image proxy SSRF and cache path traversal fixed, dependencies updated, Docker image runs as non-root on Node 20, GitHub Actions pinned to commit SHAs
+- **docker:** fixed arm64 build on Node 20 Alpine
+
 # [1.40.0](https://github.com/cyb3rgh05t/vodwisharr/compare/v1.37.0...v1.40.0) (2025-12-08)
 
 ### Features

@@ -2,6 +2,8 @@ import Button from '@app/components/Common/Button';
 import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
+import type { ViewMode } from '@app/components/Common/ViewToggle';
+import ViewToggle from '@app/components/Common/ViewToggle';
 import IssueItem from '@app/components/IssueList/IssueItem';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import globalMessages from '@app/i18n/globalMessages';
@@ -38,6 +40,7 @@ const IssueList = () => {
   const [currentFilter, setCurrentFilter] = useState<Filter>(Filter.OPEN);
   const [currentSort, setCurrentSort] = useState<Sort>('added');
   const [currentPageSize, setCurrentPageSize] = useState<number>(10);
+  const [currentView, setCurrentView] = useState<ViewMode>('list');
 
   const page = router.query.page ? Number(router.query.page) : 1;
   const pageIndex = page - 1;
@@ -59,6 +62,7 @@ const IssueList = () => {
       setCurrentFilter(filterSettings.currentFilter);
       setCurrentSort(filterSettings.currentSort);
       setCurrentPageSize(filterSettings.currentPageSize);
+      setCurrentView(filterSettings.currentView === 'grid' ? 'grid' : 'list');
     }
 
     // If filter value is provided in query, use that instead
@@ -75,9 +79,10 @@ const IssueList = () => {
         currentFilter,
         currentSort,
         currentPageSize,
+        currentView,
       })
     );
-  }, [currentFilter, currentSort, currentPageSize]);
+  }, [currentFilter, currentSort, currentPageSize, currentView]);
 
   if (!data && !error) {
     return <LoadingSpinner />;
@@ -153,15 +158,28 @@ const IssueList = () => {
               </option>
             </select>
           </div>
+          <ViewToggle value={currentView} onChange={setCurrentView} />
         </div>
       </div>
-      {data.results.map((issue) => {
-        return (
-          <div className="py-2" key={`issue-item-${issue.id}`}>
-            <IssueItem issue={issue} />
-          </div>
-        );
-      })}
+      {currentView === 'grid' ? (
+        <div className="grid grid-cols-2 gap-3 py-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          {data.results.map((issue) => (
+            <IssueItem
+              key={`issue-grid-${issue.id}`}
+              issue={issue}
+              layout="grid"
+            />
+          ))}
+        </div>
+      ) : (
+        data.results.map((issue) => {
+          return (
+            <div className="py-2" key={`issue-item-${issue.id}`}>
+              <IssueItem issue={issue} />
+            </div>
+          );
+        })
+      )}
       {data.results.length === 0 && (
         <div className="flex w-full flex-col items-center justify-center py-24 text-white">
           <span className="text-2xl text-gray-400">

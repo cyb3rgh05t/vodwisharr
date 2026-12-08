@@ -1130,6 +1130,8 @@
   "components.Settings.SettingsMain.originallanguageTip": "Inhalt nach Originalsprache filtern",
   "components.Settings.SettingsMain.trustProxyTip": "Erlaube StreamNet VOD, Client-IP-Adressen hinter einem Proxy korrekt zu registrieren",
   "components.Discover.CreateSlider.addSlider": "Slider hinzufügen",
+  "components.Common.ViewToggle.gridview": "Rasteransicht",
+  "components.Common.ViewToggle.listview": "Listenansicht",
   "components.Discover.CreateSlider.addcustomslider": "Benutzerdefinierten Slider erstellen",
   "components.Discover.CreateSlider.addfail": "Neuer Slider konnte nicht erstellt werden.",
   "components.Discover.CreateSlider.addsuccess": "Ein neuer Slider wurde erstellt und die Einstellungen wurden gespeichert.",

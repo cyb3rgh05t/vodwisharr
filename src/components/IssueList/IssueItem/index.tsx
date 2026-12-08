@@ -1,6 +1,7 @@
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
+import MediaGridCard, { GridPill } from '@app/components/Common/MediaGridCard';
 import { issueOptions } from '@app/components/IssueModal/constants';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -33,9 +34,10 @@ const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
 
 interface IssueItemProps {
   issue: Issue;
+  layout?: 'list' | 'grid';
 }
 
-const IssueItem = ({ issue }: IssueItemProps) => {
+const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { ref, inView } = useInView({
@@ -52,7 +54,9 @@ const IssueItem = ({ issue }: IssueItemProps) => {
   if (!title && !error) {
     return (
       <div
-        className="h-64 w-full animate-pulse rounded-xl bg-gray-800 xl:h-28"
+        className={`w-full animate-pulse rounded-xl bg-gray-800 ${
+          layout === 'grid' ? 'h-80' : 'h-64 xl:h-28'
+        }`}
         ref={ref}
       />
     );
@@ -104,6 +108,88 @@ const IssueItem = ({ issue }: IssueItemProps) => {
         </>
       );
     }
+  }
+
+  const mediaUrl =
+    issue.media.mediaType === MediaType.MOVIE
+      ? `/movie/${issue.media.tmdbId}`
+      : `/tv/${issue.media.tmdbId}`;
+
+  if (layout === 'grid') {
+    const showReporter = hasPermission(
+      [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
+      { type: 'or' }
+    );
+
+    return (
+      <MediaGridCard
+        href={mediaUrl}
+        posterPath={title.posterPath}
+        year={(isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
+          0,
+          4
+        )}
+        title={isMovie(title) ? title.title : title.name}
+        badge={
+          issue.status === IssueStatus.OPEN ? (
+            <Badge badgeType="warning" href={`/issues/${issue.id}`}>
+              {intl.formatMessage(globalMessages.open)}
+            </Badge>
+          ) : (
+            <Badge badgeType="success" href={`/issues/${issue.id}`}>
+              {intl.formatMessage(globalMessages.resolved)}
+            </Badge>
+          )
+        }
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <GridPill>
+            {intl.formatMessage(issueOption?.name ?? messages.unknownissuetype)}
+          </GridPill>
+          {!isMovie(title) && (
+            <GridPill>
+              {issue.problemSeason > 0
+                ? `S${issue.problemSeason}${
+                    issue.problemEpisode > 0 ? ` E${issue.problemEpisode}` : ''
+                  }`
+                : intl.formatMessage(globalMessages.all)}
+            </GridPill>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col space-y-0.5">
+          {showReporter && (
+            <Link href={`/users/${issue.createdBy.id}`}>
+              <a className="group flex min-w-0 items-center">
+                <img
+                  src={issue.createdBy.avatar}
+                  alt=""
+                  className="avatar-sm mr-2 flex-shrink-0 object-cover"
+                />
+                <span className="truncate font-semibold text-gray-100 group-hover:text-white group-hover:underline">
+                  {issue.createdBy.displayName}
+                </span>
+              </a>
+            </Link>
+          )}
+          <span className="truncate text-xs text-gray-400">
+            <FormattedRelativeTime
+              value={Math.floor(
+                (new Date(issue.createdAt).getTime() - Date.now()) / 1000
+              )}
+              updateIntervalInSeconds={1}
+              numeric="auto"
+            />
+          </span>
+        </div>
+        <div className="flex-1" />
+        <Link href={`/issues/${issue.id}`} passHref>
+          <Button as="a" className="w-full" buttonType="primary">
+            <EyeIcon />
+            <span>{intl.formatMessage(messages.viewissue)}</span>
+          </Button>
+        </Link>
+      </MediaGridCard>
+    );
   }
 
   return (

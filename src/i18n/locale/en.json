@@ -6,6 +6,8 @@
   "components.CollectionDetails.overview": "Overview",
   "components.CollectionDetails.requestcollection": "Request Collection",
   "components.CollectionDetails.requestcollection4k": "Request Collection in 4K",
+  "components.Common.ViewToggle.gridview": "Grid View",
+  "components.Common.ViewToggle.listview": "List View",
   "components.Discover.CreateSlider.addSlider": "Add Slider",
   "components.Discover.CreateSlider.addcustomslider": "Create Custom Slider",
   "components.Discover.CreateSlider.addfail": "Failed to create new slider.",
