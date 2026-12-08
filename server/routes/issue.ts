@@ -393,6 +393,37 @@ issueRoutes.post<{ issueId: string; status: string }, Issue>(
   }
 );
 
+// Bulk delete: all resolved issues
+issueRoutes.delete(
+  '/resolved',
+  isAuthenticated(Permission.MANAGE_ISSUES),
+  async (_req, res, next) => {
+    const issueRepository = getRepository(Issue);
+
+    try {
+      const issues = await issueRepository.find({
+        where: { status: IssueStatus.RESOLVED },
+      });
+
+      for (const issue of issues) {
+        await issueRepository.remove(issue);
+      }
+
+      logger.info(`Deleted ${issues.length} resolved issue(s)`, {
+        label: 'API',
+      });
+
+      return res.status(200).json({ deleted: issues.length });
+    } catch (e) {
+      logger.error('Something went wrong deleting resolved issues.', {
+        label: 'API',
+        errorMessage: e.message,
+      });
+      next({ status: 500, message: 'Unable to delete resolved issues.' });
+    }
+  }
+);
+
 issueRoutes.delete(
   '/:issueId',
   isAuthenticated([Permission.MANAGE_ISSUES, Permission.CREATE_ISSUES], {

@@ -1,4 +1,5 @@
 import Button from '@app/components/Common/Button';
+import ConfirmButton from '@app/components/Common/ConfirmButton';
 import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import { MEDIA_GRID_CLASSES } from '@app/components/Common/MediaGridCard';
@@ -7,26 +8,34 @@ import type { ViewMode } from '@app/components/Common/ViewToggle';
 import ViewToggle from '@app/components/Common/ViewToggle';
 import RequestItem from '@app/components/RequestList/RequestItem';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
-import { useUser } from '@app/hooks/useUser';
+import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import {
   BarsArrowDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FunnelIcon,
+  TrashIcon,
 } from '@heroicons/react/24/solid';
 import type { RequestResultsResponse } from '@server/interfaces/api/requestInterfaces';
+import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import useSWR from 'swr';
+import { useToasts } from 'react-toast-notifications';
+import useSWR, { mutate } from 'swr';
 
 const messages = defineMessages({
   requests: 'Requests',
   showallrequests: 'Show All Requests',
   sortAdded: 'Most Recent',
   sortModified: 'Last Modified',
+  deleteavailable: 'Delete All Available ({count})',
+  availabledeleted:
+    '{count, plural, one {# available request} other {# available requests}} deleted.',
+  availabledeletefailed:
+    'Something went wrong while deleting the available requests.',
 });
 
 enum Filter {
@@ -47,7 +56,8 @@ const RequestList = () => {
   const { user } = useUser({
     id: Number(router.query.userId),
   });
-  const { user: currentUser } = useUser();
+  const { user: currentUser, hasPermission } = useUser();
+  const { addToast } = useToasts();
   const [currentFilter, setCurrentFilter] = useState<Filter>(Filter.PENDING);
   const [currentSort, setCurrentSort] = useState<Sort>('added');
   const [currentPageSize, setCurrentPageSize] = useState<number>(10);
@@ -72,6 +82,38 @@ const RequestList = () => {
         : ''
     }`
   );
+
+  const { data: requestCount } = useSWR<{ available: number }>(
+    '/api/v1/request/count'
+  );
+  const availableCount = requestCount?.available ?? 0;
+  // Bulk delete is global, so it is not offered on per-user request lists
+  const canDeleteAvailable =
+    hasPermission(Permission.MANAGE_REQUESTS) &&
+    !router.pathname.startsWith('/profile') &&
+    !router.query.userId &&
+    availableCount > 0;
+
+  const deleteAvailable = async () => {
+    try {
+      const response = await axios.delete<{ deleted: number }>(
+        '/api/v1/request/available'
+      );
+      addToast(
+        intl.formatMessage(messages.availabledeleted, {
+          count: response.data.deleted,
+        }),
+        { autoDismiss: true, appearance: 'success' }
+      );
+      revalidate();
+      mutate('/api/v1/request/count');
+    } catch (e) {
+      addToast(intl.formatMessage(messages.availabledeletefailed), {
+        autoDismiss: true,
+        appearance: 'error',
+      });
+    }
+  };
 
   // Restore last set filter values on component mount
   useEffect(() => {
@@ -213,6 +255,22 @@ const RequestList = () => {
             </select>
           </div>
           <ViewToggle value={currentView} onChange={setCurrentView} />
+          {canDeleteAvailable && (
+            <div className="mb-2 sm:mb-0 sm:ml-2">
+              <ConfirmButton
+                onClick={deleteAvailable}
+                confirmText={intl.formatMessage(globalMessages.areyousure)}
+                className="w-full"
+              >
+                <TrashIcon />
+                <span>
+                  {intl.formatMessage(messages.deleteavailable, {
+                    count: availableCount,
+                  })}
+                </span>
+              </ConfirmButton>
+            </div>
+          )}
         </div>
       </div>
       {currentView === 'grid' ? (

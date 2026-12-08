@@ -1,7 +1,7 @@
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
-import MediaGridCard, { GridPill } from '@app/components/Common/MediaGridCard';
+import MediaGridCard from '@app/components/Common/MediaGridCard';
 import { issueOptions } from '@app/components/IssueModal/constants';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -55,7 +55,7 @@ const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
     return (
       <div
         className={`w-full animate-pulse rounded-xl bg-gray-800 ${
-          layout === 'grid' ? 'h-80' : 'h-64 xl:h-28'
+          layout === 'grid' ? 'aspect-video' : 'h-64 xl:h-28'
         }`}
         ref={ref}
       />
@@ -124,14 +124,65 @@ const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
     return (
       <MediaGridCard
         href={mediaUrl}
+        backdropPath={title.backdropPath}
         posterPath={title.posterPath}
         year={(isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
           0,
           4
         )}
         title={isMovie(title) ? title.title : title.name}
-        badge={
-          issue.status === IssueStatus.OPEN ? (
+        actions={
+          <Link href={`/issues/${issue.id}`} passHref>
+            <Button as="a" buttonType="primary" buttonSize="sm">
+              <EyeIcon />
+              <span>{intl.formatMessage(messages.viewissue)}</span>
+            </Button>
+          </Link>
+        }
+      >
+        {showReporter && (
+          <Link href={`/users/${issue.createdBy.id}`}>
+            <a className="group flex min-w-0 items-center">
+              <img
+                src={issue.createdBy.avatar}
+                alt=""
+                className="avatar-sm mr-2 flex-shrink-0 object-cover"
+              />
+              <span className="truncate font-semibold group-hover:text-white group-hover:underline">
+                {issue.createdBy.displayName}
+              </span>
+            </a>
+          </Link>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex items-center">
+            <span className="mr-2 font-bold">
+              {intl.formatMessage(messages.issuetype)}
+            </span>
+            <Badge>
+              {intl.formatMessage(
+                issueOption?.name ?? messages.unknownissuetype
+              )}
+            </Badge>
+          </div>
+          {!isMovie(title) && issue.problemSeason > 0 && (
+            <div className="flex items-center">
+              <span className="mr-2 font-bold">
+                {intl.formatMessage(messages.seasons, { seasonCount: 1 })}
+              </span>
+              <Badge>
+                {issue.problemEpisode > 0
+                  ? `${issue.problemSeason} / ${issue.problemEpisode}`
+                  : issue.problemSeason}
+              </Badge>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center">
+          <span className="mr-2 font-bold">
+            {intl.formatMessage(messages.issuestatus)}
+          </span>
+          {issue.status === IssueStatus.OPEN ? (
             <Badge badgeType="warning" href={`/issues/${issue.id}`}>
               {intl.formatMessage(globalMessages.open)}
             </Badge>
@@ -139,60 +190,8 @@ const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
             <Badge badgeType="success" href={`/issues/${issue.id}`}>
               {intl.formatMessage(globalMessages.resolved)}
             </Badge>
-          )
-        }
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          <GridPill>
-            {intl.formatMessage(issueOption?.name ?? messages.unknownissuetype)}
-          </GridPill>
-          {!isMovie(title) && (
-            <GridPill>
-              {issue.problemSeason > 0
-                ? `S${issue.problemSeason}${
-                    issue.problemEpisode > 0 ? ` E${issue.problemEpisode}` : ''
-                  }`
-                : intl.formatMessage(globalMessages.all)}
-            </GridPill>
           )}
         </div>
-        <div className="flex min-w-0 flex-col space-y-0.5">
-          {showReporter && (
-            <Link href={`/users/${issue.createdBy.id}`}>
-              <a className="group flex min-w-0 items-center">
-                <img
-                  src={issue.createdBy.avatar}
-                  alt=""
-                  className="avatar-sm mr-2 flex-shrink-0 object-cover"
-                />
-                <span className="truncate font-semibold text-gray-100 group-hover:text-white group-hover:underline">
-                  {issue.createdBy.displayName}
-                </span>
-              </a>
-            </Link>
-          )}
-          <span className="truncate text-xs text-gray-400">
-            <FormattedRelativeTime
-              value={Math.floor(
-                (new Date(issue.createdAt).getTime() - Date.now()) / 1000
-              )}
-              updateIntervalInSeconds={1}
-              numeric="auto"
-            />
-          </span>
-        </div>
-        <div className="flex-1" />
-        <Link href={`/issues/${issue.id}`} passHref>
-          <Button
-            as="a"
-            className="w-full"
-            buttonType="primary"
-            buttonSize="sm"
-          >
-            <EyeIcon />
-            <span>{intl.formatMessage(messages.viewissue)}</span>
-          </Button>
-        </Link>
       </MediaGridCard>
     );
   }

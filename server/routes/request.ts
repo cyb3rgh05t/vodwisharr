@@ -446,6 +446,47 @@ requestRoutes.put<{ requestId: string }>(
   }
 );
 
+// Bulk delete: all approved requests whose media is already available
+requestRoutes.delete(
+  '/available',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (_req, res, next) => {
+    const requestRepository = getRepository(MediaRequest);
+
+    try {
+      const requests = await requestRepository
+        .createQueryBuilder('request')
+        .leftJoinAndSelect('request.media', 'media')
+        .leftJoinAndSelect('request.seasons', 'seasons')
+        .where('request.status = :requestStatus', {
+          requestStatus: MediaRequestStatus.APPROVED,
+        })
+        .andWhere(
+          '((request.is4k = 0 AND media.status = :availableStatus) OR (request.is4k = 1 AND media.status4k = :availableStatus))',
+          { availableStatus: MediaStatus.AVAILABLE }
+        )
+        .getMany();
+
+      // Removed one by one so the entity hooks run exactly like a single delete
+      for (const request of requests) {
+        await requestRepository.remove(request);
+      }
+
+      logger.info(`Deleted ${requests.length} available request(s)`, {
+        label: 'API',
+      });
+
+      return res.status(200).json({ deleted: requests.length });
+    } catch (e) {
+      logger.error('Something went wrong deleting available requests.', {
+        label: 'API',
+        errorMessage: e.message,
+      });
+      next({ status: 500, message: 'Unable to delete available requests.' });
+    }
+  }
+);
+
 requestRoutes.delete('/:requestId', async (req, res, next) => {
   const requestRepository = getRepository(MediaRequest);
 

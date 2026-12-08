@@ -2,7 +2,7 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
-import MediaGridCard, { GridPill } from '@app/components/Common/MediaGridCard';
+import MediaGridCard from '@app/components/Common/MediaGridCard';
 import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useDeepLinks from '@app/hooks/useDeepLinks';
@@ -357,7 +357,7 @@ const RequestItem = ({
     return (
       <div
         className={`w-full animate-pulse rounded-xl bg-gray-800 ${
-          layout === 'grid' ? 'h-80' : 'h-64 xl:h-28'
+          layout === 'grid' ? 'aspect-video' : 'h-64 xl:h-28'
         }`}
         ref={ref}
       />
@@ -415,13 +415,14 @@ const RequestItem = ({
 
   const isGrid = layout === 'grid';
   const btnSize = isGrid ? 'sm' : 'default';
+  const fullWidth = isGrid ? '' : 'w-full';
 
   const actions = (
     <>
       {requestData.status === MediaRequestStatus.FAILED &&
         hasPermission(Permission.MANAGE_REQUESTS) && (
           <Button
-            className="w-full"
+            className={fullWidth}
             buttonType="primary"
             buttonSize={btnSize}
             disabled={isRetrying}
@@ -443,23 +444,27 @@ const RequestItem = ({
           <ConfirmButton
             onClick={() => deleteRequest()}
             confirmText={intl.formatMessage(globalMessages.areyousure)}
-            className="w-full"
+            className={fullWidth}
             buttonSize={btnSize}
           >
             <TrashIcon />
-            <span>{intl.formatMessage(messages.deleterequest)}</span>
+            <span>
+              {intl.formatMessage(
+                isGrid ? globalMessages.delete : messages.deleterequest
+              )}
+            </span>
           </ConfirmButton>
         )}
       {requestData.status === MediaRequestStatus.PENDING &&
         hasPermission(Permission.MANAGE_REQUESTS) && (
           <div
-            className={`flex w-full ${
-              isGrid ? 'flex-col space-y-2' : 'flex-row space-x-2'
+            className={`flex flex-row ${
+              isGrid ? 'space-x-2' : 'w-full space-x-2'
             }`}
           >
-            <span className="w-full">
+            <span className={fullWidth}>
               <Button
-                className="w-full"
+                className={fullWidth}
                 buttonType="success"
                 buttonSize={btnSize}
                 onClick={() => modifyRequest('approve')}
@@ -468,9 +473,9 @@ const RequestItem = ({
                 <span>{intl.formatMessage(globalMessages.approve)}</span>
               </Button>
             </span>
-            <span className="w-full">
+            <span className={fullWidth}>
               <Button
-                className="w-full"
+                className={fullWidth}
                 buttonType="danger"
                 buttonSize={btnSize}
                 onClick={() => modifyRequest('decline')}
@@ -486,15 +491,19 @@ const RequestItem = ({
           (requestData.requestedBy.id === user?.id &&
             (requestData.type === 'tv' ||
               hasPermission(Permission.REQUEST_ADVANCED)))) && (
-          <span className="w-full">
+          <span className={fullWidth}>
             <Button
-              className="w-full"
+              className={fullWidth}
               buttonType="primary"
               buttonSize={btnSize}
               onClick={() => setShowEditModal(true)}
             >
               <PencilIcon />
-              <span>{intl.formatMessage(messages.editrequest)}</span>
+              <span>
+                {intl.formatMessage(
+                  isGrid ? globalMessages.edit : messages.editrequest
+                )}
+              </span>
             </Button>
           </span>
         )}
@@ -504,11 +513,15 @@ const RequestItem = ({
           <ConfirmButton
             onClick={() => deleteRequest()}
             confirmText={intl.formatMessage(globalMessages.areyousure)}
-            className="w-full"
+            className={fullWidth}
             buttonSize={btnSize}
           >
             <XMarkIcon />
-            <span>{intl.formatMessage(messages.cancelRequest)}</span>
+            <span>
+              {intl.formatMessage(
+                isGrid ? globalMessages.cancel : messages.cancelRequest
+              )}
+            </span>
           </ConfirmButton>
         )}
     </>
@@ -540,17 +553,35 @@ const RequestItem = ({
         {editModal}
         <MediaGridCard
           href={mediaUrl}
+          backdropPath={title.backdropPath}
           posterPath={title.posterPath}
           year={(isMovie(title)
             ? title.releaseDate
             : title.firstAirDate
           )?.slice(0, 4)}
           title={isMovie(title) ? title.title : title.name}
-          badge={statusBadge}
+          actions={actions}
         >
+          {hasPermission(
+            [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+            { type: 'or' }
+          ) && (
+            <Link href={`/users/${requestData.requestedBy.id}`}>
+              <a className="group flex min-w-0 items-center">
+                <img
+                  src={requestData.requestedBy.avatar}
+                  alt=""
+                  className="avatar-sm mr-2 flex-shrink-0 object-cover"
+                />
+                <span className="truncate font-semibold group-hover:text-white group-hover:underline">
+                  {requestData.requestedBy.displayName}
+                </span>
+              </a>
+            </Link>
+          )}
           {!isMovie(title) && request.seasons.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-gray-300">
+            <div className="flex items-center">
+              <span className="mr-2 font-bold">
                 {intl.formatMessage(messages.seasons, {
                   seasonCount:
                     title.seasons.filter((season) => season.seasonNumber !== 0)
@@ -559,44 +590,21 @@ const RequestItem = ({
                       : request.seasons.length,
                 })}
               </span>
-              {request.seasons.map((season) => (
-                <GridPill key={`season-${season.id}`}>
-                  {season.seasonNumber}
-                </GridPill>
-              ))}
+              <div className="hide-scrollbar overflow-x-scroll">
+                {request.seasons.map((season) => (
+                  <span key={`season-${season.id}`} className="mr-2">
+                    <Badge>{season.seasonNumber}</Badge>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
-          <div className="flex min-w-0 flex-col space-y-0.5">
-            {hasPermission(
-              [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-              { type: 'or' }
-            ) && (
-              <Link href={`/users/${requestData.requestedBy.id}`}>
-                <a className="group flex min-w-0 items-center">
-                  <img
-                    src={requestData.requestedBy.avatar}
-                    alt=""
-                    className="avatar-sm mr-2 flex-shrink-0 object-cover"
-                  />
-                  <span className="truncate font-semibold text-gray-100 group-hover:text-white group-hover:underline">
-                    {requestData.requestedBy.displayName}
-                  </span>
-                </a>
-              </Link>
-            )}
-            <span className="truncate text-xs text-gray-400">
-              <FormattedRelativeTime
-                value={Math.floor(
-                  (new Date(requestData.createdAt).getTime() - Date.now()) /
-                    1000
-                )}
-                updateIntervalInSeconds={1}
-                numeric="auto"
-              />
+          <div className="flex items-center">
+            <span className="mr-2 font-bold">
+              {intl.formatMessage(globalMessages.status)}
             </span>
+            {statusBadge}
           </div>
-          <div className="flex-1" />
-          <div className="flex flex-col space-y-2">{actions}</div>
         </MediaGridCard>
       </>
     );

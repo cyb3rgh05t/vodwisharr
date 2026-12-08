@@ -1,71 +1,81 @@
 import CachedImage from '@app/components/Common/CachedImage';
 import Link from 'next/link';
 
-// As many narrow columns as fit, so cards stay small on wide screens
+// Wide 16:9 fanart cards, as many per row as fit
 export const MEDIA_GRID_CLASSES =
-  'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 py-2';
+  'grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3 py-2';
 
 interface MediaGridCardProps {
   href: string;
+  backdropPath?: string;
   posterPath?: string;
-  badge?: React.ReactNode;
   year?: string;
   title: string;
   children: React.ReactNode;
+  actions?: React.ReactNode;
 }
-
-export const GridPill = ({ children }: { children: React.ReactNode }) => (
-  <span className="inline-flex items-center rounded-full bg-gray-600 px-2 py-px text-[11px] font-semibold text-white">
-    {children}
-  </span>
-);
 
 const MediaGridCard = ({
   href,
+  backdropPath,
   posterPath,
-  badge,
   year,
   title,
   children,
+  actions,
 }: MediaGridCardProps) => {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg bg-gray-800 text-gray-400 shadow-md ring-1 ring-gray-700">
-      <div className="relative">
+    // aspect-video is only a minimum: the card grows if the content needs more room
+    <div className="aspect-video relative flex w-full rounded-xl bg-gray-800 p-3 text-gray-400 shadow ring-1 ring-gray-700">
+      <div className="absolute inset-0 z-0 overflow-hidden rounded-xl">
+        {backdropPath && (
+          <CachedImage
+            alt=""
+            src={`https://image.tmdb.org/t/p/w780${backdropPath}`}
+            layout="fill"
+            objectFit="cover"
+          />
+        )}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(135deg, rgba(17, 24, 39, 0.47) 0%, rgba(17, 24, 39, 1) 75%)',
+          }}
+        />
+      </div>
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col pr-3">
+        {year && <div className="text-xs font-medium text-white">{year}</div>}
         <Link href={href}>
-          <a className="relative block w-full">
-            <CachedImage
-              src={
-                posterPath
-                  ? `https://image.tmdb.org/t/p/w300${posterPath}`
-                  : '/images/overseerr_poster_not_found.png'
-              }
-              alt=""
-              layout="responsive"
-              width={300}
-              height={450}
-              objectFit="cover"
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-2 pt-10">
-              {year && (
-                <div className="text-[11px] font-medium text-gray-300">
-                  {year}
-                </div>
-              )}
-              <div className="line-clamp-2 text-sm font-bold leading-tight text-white">
-                {title}
-              </div>
-            </div>
+          <a className="truncate text-base font-bold text-white hover:underline sm:text-lg">
+            {title}
           </a>
         </Link>
-        {badge && (
-          <div className="absolute left-1.5 top-1.5 z-10 origin-top-left scale-90">
-            {badge}
+        <div className="mt-1 flex min-w-0 flex-col space-y-1 text-sm">
+          {children}
+        </div>
+        <div className="flex-1" />
+        {actions && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {actions}
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col space-y-2 border-t border-gray-700 p-2 text-xs">
-        {children}
-      </div>
+      <Link href={href}>
+        <a className="relative z-10 w-24 flex-shrink-0 scale-100 transform-gpu cursor-pointer self-center overflow-hidden rounded-md shadow-sm transition duration-300 hover:scale-105 hover:shadow-md sm:w-28">
+          <CachedImage
+            src={
+              posterPath
+                ? `https://image.tmdb.org/t/p/w300${posterPath}`
+                : '/images/overseerr_poster_not_found.png'
+            }
+            alt=""
+            layout="responsive"
+            width={600}
+            height={900}
+          />
+        </a>
+      </Link>
     </div>
   );
 };

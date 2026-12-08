@@ -5231,6 +5231,23 @@ paths:
                     type: number
                   available:
                     type: number
+  /request/available:
+    delete:
+      summary: Delete all available requests
+      description: |
+        Deletes every approved request whose media is already available. Requires the `MANAGE_REQUESTS` permission.
+      tags:
+        - request
+      responses:
+        '200':
+          description: Requests deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: number
   /request/{requestId}:
     get:
       summary: Get MediaRequest
@@ -6441,6 +6458,23 @@ paths:
                   open:
                     type: number
                   closed:
+                    type: number
+  /issue/resolved:
+    delete:
+      summary: Delete all resolved issues
+      description: |
+        Deletes every resolved issue. Requires the `MANAGE_ISSUES` permission.
+      tags:
+        - issue
+      responses:
+        '200':
+          description: Issues deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
                     type: number
   /issue/{issueId}:
     get:

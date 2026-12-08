@@ -1,4 +1,5 @@
 import Button from '@app/components/Common/Button';
+import ConfirmButton from '@app/components/Common/ConfirmButton';
 import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import { MEDIA_GRID_CLASSES } from '@app/components/Common/MediaGridCard';
@@ -7,24 +8,33 @@ import type { ViewMode } from '@app/components/Common/ViewToggle';
 import ViewToggle from '@app/components/Common/ViewToggle';
 import IssueItem from '@app/components/IssueList/IssueItem';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
+import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import {
   BarsArrowDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FunnelIcon,
+  TrashIcon,
 } from '@heroicons/react/24/solid';
 import type { IssueResultsResponse } from '@server/interfaces/api/issueInterfaces';
+import axios from 'axios';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import useSWR from 'swr';
+import { useToasts } from 'react-toast-notifications';
+import useSWR, { mutate } from 'swr';
 
 const messages = defineMessages({
   issues: 'Issues',
   sortAdded: 'Most Recent',
   sortModified: 'Last Modified',
   showallissues: 'Show All Issues',
+  deleteresolved: 'Delete All Resolved ({count})',
+  resolveddeleted:
+    '{count, plural, one {# resolved issue} other {# resolved issues}} deleted.',
+  resolveddeletefailed:
+    'Something went wrong while deleting the resolved issues.',
 });
 
 enum Filter {
@@ -38,6 +48,8 @@ type Sort = 'added' | 'modified';
 const IssueList = () => {
   const intl = useIntl();
   const router = useRouter();
+  const { hasPermission } = useUser();
+  const { addToast } = useToasts();
   const [currentFilter, setCurrentFilter] = useState<Filter>(Filter.OPEN);
   const [currentSort, setCurrentSort] = useState<Sort>('added');
   const [currentPageSize, setCurrentPageSize] = useState<number>(10);
@@ -47,11 +59,43 @@ const IssueList = () => {
   const pageIndex = page - 1;
   const updateQueryParams = useUpdateQueryParams({ page: page.toString() });
 
-  const { data, error } = useSWR<IssueResultsResponse>(
+  const {
+    data,
+    error,
+    mutate: revalidate,
+  } = useSWR<IssueResultsResponse>(
     `/api/v1/issue?take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&filter=${currentFilter}&sort=${currentSort}`
   );
+
+  const { data: issueCount } = useSWR<{ closed: number }>(
+    '/api/v1/issue/count'
+  );
+  const resolvedCount = issueCount?.closed ?? 0;
+  const canDeleteResolved =
+    hasPermission(Permission.MANAGE_ISSUES) && resolvedCount > 0;
+
+  const deleteResolved = async () => {
+    try {
+      const response = await axios.delete<{ deleted: number }>(
+        '/api/v1/issue/resolved'
+      );
+      addToast(
+        intl.formatMessage(messages.resolveddeleted, {
+          count: response.data.deleted,
+        }),
+        { autoDismiss: true, appearance: 'success' }
+      );
+      revalidate();
+      mutate('/api/v1/issue/count');
+    } catch (e) {
+      addToast(intl.formatMessage(messages.resolveddeletefailed), {
+        autoDismiss: true,
+        appearance: 'error',
+      });
+    }
+  };
 
   // Restore last set filter values on component mount
   useEffect(() => {
@@ -160,6 +204,22 @@ const IssueList = () => {
             </select>
           </div>
           <ViewToggle value={currentView} onChange={setCurrentView} />
+          {canDeleteResolved && (
+            <div className="mb-2 sm:mb-0 sm:ml-2">
+              <ConfirmButton
+                onClick={deleteResolved}
+                confirmText={intl.formatMessage(globalMessages.areyousure)}
+                className="w-full"
+              >
+                <TrashIcon />
+                <span>
+                  {intl.formatMessage(messages.deleteresolved, {
+                    count: resolvedCount,
+                  })}
+                </span>
+              </ConfirmButton>
+            </div>
+          )}
         </div>
       </div>
       {currentView === 'grid' ? (
