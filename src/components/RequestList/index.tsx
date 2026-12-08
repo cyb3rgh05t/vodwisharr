@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
+import { MEDIA_GRID_CLASSES } from '@app/components/Common/MediaGridCard';
 import PageTitle from '@app/components/Common/PageTitle';
 import type { ViewMode } from '@app/components/Common/ViewToggle';
 import ViewToggle from '@app/components/Common/ViewToggle';
@@ -215,7 +216,7 @@ const RequestList = () => {
         </div>
       </div>
       {currentView === 'grid' ? (
-        <div className="grid grid-cols-2 gap-3 py-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className={MEDIA_GRID_CLASSES}>
           {data.results.map((request) => (
             <RequestItem
               key={`request-grid-${request.id}`}

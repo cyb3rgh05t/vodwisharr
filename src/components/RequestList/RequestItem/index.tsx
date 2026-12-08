@@ -414,6 +414,7 @@ const RequestItem = ({
     );
 
   const isGrid = layout === 'grid';
+  const btnSize = isGrid ? 'sm' : 'default';
 
   const actions = (
     <>
@@ -422,6 +423,7 @@ const RequestItem = ({
           <Button
             className="w-full"
             buttonType="primary"
+            buttonSize={btnSize}
             disabled={isRetrying}
             onClick={() => retryRequest()}
           >
@@ -442,6 +444,7 @@ const RequestItem = ({
             onClick={() => deleteRequest()}
             confirmText={intl.formatMessage(globalMessages.areyousure)}
             className="w-full"
+            buttonSize={btnSize}
           >
             <TrashIcon />
             <span>{intl.formatMessage(messages.deleterequest)}</span>
@@ -458,6 +461,7 @@ const RequestItem = ({
               <Button
                 className="w-full"
                 buttonType="success"
+                buttonSize={btnSize}
                 onClick={() => modifyRequest('approve')}
               >
                 <CheckIcon />
@@ -468,6 +472,7 @@ const RequestItem = ({
               <Button
                 className="w-full"
                 buttonType="danger"
+                buttonSize={btnSize}
                 onClick={() => modifyRequest('decline')}
               >
                 <XMarkIcon />
@@ -485,6 +490,7 @@ const RequestItem = ({
             <Button
               className="w-full"
               buttonType="primary"
+              buttonSize={btnSize}
               onClick={() => setShowEditModal(true)}
             >
               <PencilIcon />
@@ -499,6 +505,7 @@ const RequestItem = ({
             onClick={() => deleteRequest()}
             confirmText={intl.formatMessage(globalMessages.areyousure)}
             className="w-full"
+            buttonSize={btnSize}
           >
             <XMarkIcon />
             <span>{intl.formatMessage(messages.cancelRequest)}</span>

@@ -1,6 +1,10 @@
 import CachedImage from '@app/components/Common/CachedImage';
 import Link from 'next/link';
 
+// As many narrow columns as fit, so cards stay small on wide screens
+export const MEDIA_GRID_CLASSES =
+  'grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 py-2';
+
 interface MediaGridCardProps {
   href: string;
   posterPath?: string;
@@ -11,7 +15,7 @@ interface MediaGridCardProps {
 }
 
 export const GridPill = ({ children }: { children: React.ReactNode }) => (
-  <span className="inline-flex items-center rounded-full bg-gray-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+  <span className="inline-flex items-center rounded-full bg-gray-600 px-2 py-px text-[11px] font-semibold text-white">
     {children}
   </span>
 );
@@ -25,35 +29,41 @@ const MediaGridCard = ({
   children,
 }: MediaGridCardProps) => {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl bg-gray-800 text-gray-400 shadow-md ring-1 ring-gray-700">
+    <div className="flex h-full flex-col overflow-hidden rounded-lg bg-gray-800 text-gray-400 shadow-md ring-1 ring-gray-700">
       <div className="relative">
         <Link href={href}>
           <a className="relative block w-full">
             <CachedImage
               src={
                 posterPath
-                  ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${posterPath}`
+                  ? `https://image.tmdb.org/t/p/w300${posterPath}`
                   : '/images/overseerr_poster_not_found.png'
               }
               alt=""
               layout="responsive"
-              width={600}
-              height={900}
+              width={300}
+              height={450}
               objectFit="cover"
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-3 pb-3 pt-16">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-2 pt-10">
               {year && (
-                <div className="text-xs font-medium text-gray-300">{year}</div>
+                <div className="text-[11px] font-medium text-gray-300">
+                  {year}
+                </div>
               )}
-              <div className="line-clamp-2 text-base font-bold leading-tight text-white">
+              <div className="line-clamp-2 text-sm font-bold leading-tight text-white">
                 {title}
               </div>
             </div>
           </a>
         </Link>
-        {badge && <div className="absolute left-2 top-2 z-10">{badge}</div>}
+        {badge && (
+          <div className="absolute left-1.5 top-1.5 z-10 origin-top-left scale-90">
+            {badge}
+          </div>
+        )}
       </div>
-      <div className="flex flex-1 flex-col space-y-3 border-t border-gray-700 p-3 text-sm">
+      <div className="flex flex-1 flex-col space-y-2 border-t border-gray-700 p-2 text-xs">
         {children}
       </div>
     </div>

@@ -183,7 +183,12 @@ const IssueItem = ({ issue, layout = 'list' }: IssueItemProps) => {
         </div>
         <div className="flex-1" />
         <Link href={`/issues/${issue.id}`} passHref>
-          <Button as="a" className="w-full" buttonType="primary">
+          <Button
+            as="a"
+            className="w-full"
+            buttonType="primary"
+            buttonSize="sm"
+          >
             <EyeIcon />
             <span>{intl.formatMessage(messages.viewissue)}</span>
           </Button>
