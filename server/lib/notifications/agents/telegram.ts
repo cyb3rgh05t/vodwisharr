@@ -144,6 +144,11 @@ class TelegramAgent
     );
   }
 
+  // "emoji *Label:* value", with the label in bold
+  private field(emoji: string, label: string, value: string): string {
+    return `${emoji} *${this.escapeText(label)}:* ${this.escapeText(value)}`;
+  }
+
   private getCompactNotificationPayload(
     type: Notification,
     payload: NotificationPayload,
@@ -196,81 +201,74 @@ class TelegramAgent
         ''
       );
     }
+    let hasTextBlock = false;
+
     if (type === Notification.MEDIA_AVAILABLE) {
       if (payload.message && !useCard) {
         lines.push(this.escapeText(payload.message), '');
       }
     } else if (type === Notification.ISSUE_CREATED && payload.message) {
       lines.push(`❗ ${this.escapeText(payload.message)}`);
+      hasTextBlock = true;
     } else if (type === Notification.ISSUE_COMMENT) {
       if (payload.message) {
         lines.push(`❗ ${this.escapeText(payload.message)}`);
+        hasTextBlock = true;
       }
 
       if (payload.comment?.message) {
         lines.push(
-          `💬 ${this.escapeText(
+          this.field(
+            '💬',
             formatString(s.commentBy, {
               user: payload.comment.user.displayName,
-            })
-          )}: ${this.escapeText(payload.comment.message)}`
+            }),
+            payload.comment.message
+          )
         );
+        hasTextBlock = true;
       }
     } else if (
       (type === Notification.ISSUE_RESOLVED ||
         type === Notification.ISSUE_REOPENED) &&
       payload.comment?.message
     ) {
-      lines.push(
-        `💬 ${this.escapeText(s.comment)}: ${this.escapeText(
-          payload.comment.message
-        )}`
-      );
+      lines.push(this.field('💬', s.comment, payload.comment.message));
+      hasTextBlock = true;
+    }
+
+    // Blank line between the problem/comment text and the detail fields
+    if (hasTextBlock) {
+      lines.push('');
     }
 
     if (issue) {
       lines.push(
-        `🏷 ${this.escapeText(s.issueType)}: ${this.escapeText(
-          this.getIssueTypeName(s, issue.issueType)
-        )}`
+        this.field('🏷', s.issueType, this.getIssueTypeName(s, issue.issueType))
       );
     }
 
     for (const extra of payload.extra ?? []) {
       lines.push(
-        `📺 ${this.escapeText(
-          this.getExtraLabel(s, extra.name)
-        )}: ${this.escapeText(extra.value)}`
+        this.field('📺', this.getExtraLabel(s, extra.name), extra.value)
       );
     }
 
     if (issue) {
-      lines.push(
-        `👤 ${this.escapeText(s.reportedBy)}: ${this.escapeText(
-          issue.createdBy.displayName
-        )}`
-      );
+      lines.push(this.field('👤', s.reportedBy, issue.createdBy.displayName));
 
       if (type === Notification.ISSUE_RESOLVED && issue.modifiedBy) {
-        lines.push(
-          `🛠 ${this.escapeText(s.resolvedBy)}: ${this.escapeText(
-            issue.modifiedBy.displayName
-          )}`
-        );
+        lines.push(this.field('🛠', s.resolvedBy, issue.modifiedBy.displayName));
       }
 
       if (type === Notification.ISSUE_REOPENED && issue.modifiedBy) {
         lines.push(
-          `🔄 ${this.escapeText(s.reopenedBy)}: ${this.escapeText(
-            issue.modifiedBy.displayName
-          )}`
+          this.field('🔄', s.reopenedBy, issue.modifiedBy.displayName)
         );
       }
     } else if (payload.request) {
       lines.push(
-        `👤 ${this.escapeText(s.requestedBy)}: ${this.escapeText(
-          payload.request.requestedBy.displayName
-        )}`
+        this.field('👤', s.requestedBy, payload.request.requestedBy.displayName)
       );
     }
 
