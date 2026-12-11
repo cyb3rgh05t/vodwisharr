@@ -46,6 +46,9 @@ interface TelegramPhotoPayload {
 const TMDB_POSTER_PATTERN =
   /^https:\/\/image\.tmdb\.org\/t\/p\/[A-Za-z0-9_]+\/[A-Za-z0-9_-]+\.(jpg|png)$/;
 
+// Braille blank: renders as an empty line but is not trimmed by Telegram
+const INVISIBLE_LINE = '\u2800';
+
 class TelegramAgent
   extends BaseAgent<NotificationAgentTelegram>
   implements NotificationAgent
@@ -116,12 +119,15 @@ class TelegramAgent
     return undefined;
   }
 
-  private getLinkText(s: TelegramStrings, payload: NotificationPayload) {
-    const { applicationTitle } = getSettings().main;
+  // Title line; it carries the link to the app when there is no preview card
+  private titleLine(payload: NotificationPayload): string {
+    const { applicationUrl } = getSettings().main;
+    const path = this.getTargetPath(payload);
+    const title = this.escapeText(payload.subject);
 
-    return formatString(payload.issue ? s.viewIssue : s.viewMedia, {
-      app: applicationTitle,
-    });
+    return applicationUrl && path
+      ? `🎬 *[${title}](${applicationUrl}${path})*`
+      : `🎬 *${title}*`;
   }
 
   // Small TMDB poster used for the link preview card
@@ -144,6 +150,103 @@ class TelegramAgent
     );
   }
 
+  private isRequestFormat(type: Notification, payload: NotificationPayload) {
+    return (
+      !!payload.request &&
+      !!payload.media &&
+      (type === Notification.MEDIA_PENDING ||
+        type === Notification.MEDIA_AUTO_REQUESTED ||
+        type === Notification.MEDIA_APPROVED ||
+        type === Notification.MEDIA_AUTO_APPROVED ||
+        type === Notification.MEDIA_DECLINED ||
+        type === Notification.MEDIA_FAILED)
+    );
+  }
+
+  // Request updates keep the large poster; the title carries the link
+  private getRequestNotificationPayload(
+    type: Notification,
+    payload: NotificationPayload,
+    s: TelegramStrings
+  ): Partial<TelegramMessagePayload | TelegramPhotoPayload> {
+    let icon: string;
+    let template: string;
+    let status: string;
+
+    switch (type) {
+      case Notification.MEDIA_PENDING:
+        icon = '⏳';
+        template = s.requestPending;
+        status = s.pendingApproval;
+        break;
+      case Notification.MEDIA_AUTO_REQUESTED:
+        icon = '📤';
+        template = s.requestAutoSubmitted;
+        status =
+          payload.media?.status === MediaStatus.PENDING
+            ? s.pendingApproval
+            : s.inProgress;
+        break;
+      case Notification.MEDIA_APPROVED:
+        icon = '✅';
+        template = s.requestApproved;
+        status = s.inProgress;
+        break;
+      case Notification.MEDIA_AUTO_APPROVED:
+        icon = '✅';
+        template = s.requestAutoApproved;
+        status = s.inProgress;
+        break;
+      case Notification.MEDIA_DECLINED:
+        icon = '❌';
+        template = s.requestDeclined;
+        status = s.declined;
+        break;
+      default:
+        icon = '⚠️';
+        template = s.requestFailed;
+        status = s.failed;
+    }
+
+    const heading = `${formatString(template, {
+      mediaType: payload.media?.mediaType === MediaType.TV ? s.series : s.movie,
+    })}${payload.request?.is4k ? ' (4K)' : ''}`;
+    const lines = [
+      `${icon} *${this.escapeText(heading)}*`,
+      this.titleLine(payload),
+      '',
+    ];
+
+    if (payload.message) {
+      lines.push(this.escapeText(payload.message), '');
+    }
+
+    for (const extra of payload.extra ?? []) {
+      lines.push(
+        this.field('📺', this.getExtraLabel(s, extra.name), extra.value)
+      );
+    }
+
+    lines.push(
+      this.field(
+        '👤',
+        s.requestedBy,
+        payload.request?.requestedBy.displayName ?? ''
+      ),
+      this.field('📌', s.requestStatus, status)
+    );
+
+    const text = lines.join('\n');
+
+    return payload.image
+      ? { photo: payload.image, caption: text, parse_mode: 'MarkdownV2' }
+      : {
+          text,
+          parse_mode: 'MarkdownV2',
+          link_preview_options: { is_disabled: true },
+        };
+  }
+
   // "emoji *Label:* value", with the label in bold
   private field(emoji: string, label: string, value: string): string {
     return `${emoji} *${this.escapeText(label)}:* ${this.escapeText(value)}`;
@@ -158,7 +261,6 @@ class TelegramAgent
     const { issue } = payload;
     const lines: string[] = [];
 
-    /* eslint-disable no-useless-escape */
     let heading: string;
     let icon = '✅';
 
@@ -193,11 +295,15 @@ class TelegramAgent
     // Title and overview move into the preview card (small poster on the right)
     const useCard = !!poster && !!applicationUrl && !!path && !sendAttachment;
 
-    // With a preview card, heading, title and overview are shown in the card
-    if (!useCard) {
+    // With a preview card, heading, title and overview are shown in the card.
+    // Telegram trims leading blank lines, so an invisible character keeps the
+    // gap below the card.
+    if (useCard) {
+      lines.push(INVISIBLE_LINE);
+    } else {
       lines.push(
-        `${icon} \*${this.escapeText(heading)}\*`,
-        `🎬 \*${this.escapeText(payload.subject)}\*`,
+        `${icon} *${this.escapeText(heading)}*`,
+        this.titleLine(payload),
         ''
       );
     }
@@ -272,16 +378,6 @@ class TelegramAgent
       );
     }
 
-    if (applicationUrl && path) {
-      lines.push(
-        '',
-        `🔗 \[${this.escapeText(
-          this.getLinkText(s, payload)
-        )}\]\(${applicationUrl}${path}\)`
-      );
-    }
-    /* eslint-enable */
-
     const text = lines.join('\n');
 
     if (sendAttachment) {
@@ -338,7 +434,9 @@ class TelegramAgent
       return this.getCompactNotificationPayload(type, payload, s);
     }
 
-    const { applicationUrl } = getSettings().main;
+    if (this.isRequestFormat(type, payload)) {
+      return this.getRequestNotificationPayload(type, payload, s);
+    }
 
     /* eslint-disable no-useless-escape */
     let message = `\*${this.escapeText(
@@ -408,14 +506,6 @@ class TelegramAgent
       message += `\n\*${this.escapeText(
         this.getExtraLabel(s, extra.name)
       )}:\* ${this.escapeText(extra.value)}`;
-    }
-
-    const path = this.getTargetPath(payload);
-
-    if (applicationUrl && path) {
-      message += `\n\n\[${this.escapeText(
-        this.getLinkText(s, payload)
-      )}\]\(${applicationUrl}${path}\)`;
     }
     /* eslint-enable */
 
