@@ -75,10 +75,15 @@ class TelegramAgent
     return false;
   }
 
+  // Escapes MarkdownV2 and normalizes whitespace: a trailing line break in a
+  // user's text would otherwise add an extra blank line to the post
   private escapeText(text: string | undefined): string {
-    return text
-      ? text.replace(/[_*[\]()~`>#+=|{}.!\\-]/g, (x) => '\\' + x)
-      : '';
+    const clean = (text ?? '')
+      .replace(/\r\n?/g, '\n')
+      .trim()
+      .replace(/\n{3,}/g, '\n\n');
+
+    return clean.replace(/[_*[\]()~`>#+=|{}.!\\-]/g, (x) => '\\' + x);
   }
 
   private getIssueTypeName(s: TelegramStrings, issueType: IssueType): string {
@@ -295,11 +300,11 @@ class TelegramAgent
     // Title and overview move into the preview card (small poster on the right)
     const useCard = !!poster && !!applicationUrl && !!path && !sendAttachment;
 
-    // With a preview card, heading, title and overview are shown in the card.
-    // Telegram trims leading blank lines, so an invisible character keeps the
-    // gap below the card.
+    // With a preview card, title and overview are shown in the card and the
+    // heading is the first text line below it. Telegram trims leading blank
+    // lines, so an invisible character keeps the gap below the card.
     if (useCard) {
-      lines.push(INVISIBLE_LINE);
+      lines.push(INVISIBLE_LINE, `${icon} *${this.escapeText(heading)}*`, '');
     } else {
       lines.push(
         `${icon} *${this.escapeText(heading)}*`,
@@ -313,11 +318,11 @@ class TelegramAgent
       if (payload.message && !useCard) {
         lines.push(this.escapeText(payload.message), '');
       }
-    } else if (type === Notification.ISSUE_CREATED && payload.message) {
+    } else if (type === Notification.ISSUE_CREATED && payload.message?.trim()) {
       lines.push(`❗ ${this.escapeText(payload.message)}`);
       hasTextBlock = true;
     } else if (type === Notification.ISSUE_COMMENT) {
-      if (payload.message) {
+      if (payload.message?.trim()) {
         lines.push(`❗ ${this.escapeText(payload.message)}`);
         hasTextBlock = true;
       }
@@ -395,7 +400,7 @@ class TelegramAgent
         link_preview_options: {
           url: buildPreviewUrl(applicationUrl, {
             title: payload.subject,
-            site: `${icon} ${heading}`,
+            site: getSettings().main.applicationTitle,
             desc:
               type === Notification.MEDIA_AVAILABLE
                 ? payload.message ?? ''
